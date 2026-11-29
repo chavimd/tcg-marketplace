@@ -55,12 +55,18 @@ export function estadoLabel(estado: string): string {
   switch (estado) {
     case "PENDIENTE":
       return "Pendiente";
+    case "PAGADA":
+      return "Pagada";
+    case "ENVIADA":
+      return "Enviada";
     case "ACEPTADA":
       return "Aceptada";
     case "RECHAZADA":
       return "Rechazada";
     case "CANCELADA":
       return "Cancelada";
+    case "EXPIRADA":
+      return "Expirada";
     case "DISPONIBLE":
       return "Disponible";
     case "RESERVADA":
@@ -74,4 +80,17 @@ export function estadoLabel(estado: string): string {
 
 export function plural(count: number, one: string, many: string): string {
   return count === 1 ? one : many;
+}
+
+export function metodoPagoLabel(metodo: string | null | undefined): string {
+  switch (metodo) {
+    case "TRANSFERENCIA":
+      return "Transferencia";
+    case "CONTRAENTREGA":
+      return "Contra entrega";
+    case "QR_BOLIVIA":
+      return "QR Bolivia";
+    default:
+      return metodo ?? "—";
+  }
 }

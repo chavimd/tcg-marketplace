@@ -17,3 +17,4 @@ app:
   jwt:
     secret: a-test-secret-that-is-at-least-thirty-two-bytes
     expiration-seconds: 3600
+    refresh-expiration-seconds: 604800

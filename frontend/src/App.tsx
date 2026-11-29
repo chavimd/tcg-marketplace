@@ -4,15 +4,19 @@ import { Layout } from "./components/Layout";
 import { Loading } from "./components/ui";
 import { useAuth } from "./lib/auth";
 import { Admin } from "./pages/Admin";
+import { Cart } from "./pages/Cart";
 import { Catalog } from "./pages/Catalog";
 import { Collection } from "./pages/Collection";
+import { Cuenta } from "./pages/Cuenta";
 import { Home } from "./pages/Home";
 import { Login } from "./pages/Login";
 import { NewTrade } from "./pages/NewTrade";
 import { NotFound } from "./pages/NotFound";
+import { Orders } from "./pages/Orders";
 import { PublicationDetail } from "./pages/PublicationDetail";
 import { Register } from "./pages/Register";
 import { TradeDetail } from "./pages/TradeDetail";
+import { Store } from "./pages/Store";
 import { Trades } from "./pages/Trades";
 
 function RequireAuth({ children }: { children: ReactNode }) {
@@ -91,6 +95,31 @@ export function App() {
               <RequireAdmin>
                 <Admin />
               </RequireAdmin>
+            </RequireAuth>
+          }
+        />
+        <Route path="tienda" element={<Store />} />
+        <Route
+          path="carrito"
+          element={
+            <RequireAuth>
+              <Cart />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="pedidos"
+          element={
+            <RequireAuth>
+              <Orders />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="cuenta"
+          element={
+            <RequireAuth>
+              <Cuenta />
             </RequireAuth>
           }
         />

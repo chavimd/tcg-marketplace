@@ -4,5 +4,7 @@ public enum EstadoPropuesta {
     PENDIENTE,
     ACEPTADA,
     RECHAZADA,
-    CANCELADA
+    CANCELADA,
+    /** Venció sin respuesta; la marca el job programado, no un usuario. */
+    EXPIRADA
 }

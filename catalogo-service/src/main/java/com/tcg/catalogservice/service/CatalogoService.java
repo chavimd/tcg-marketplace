@@ -9,11 +9,15 @@ import com.tcg.catalogservice.dto.PublicacionResponse;
 import com.tcg.catalogservice.model.CartaCatalogo;
 import com.tcg.catalogservice.model.EstadoPublicacion;
 import com.tcg.catalogservice.model.JuegoTcg;
+import com.tcg.catalogservice.dto.ProductoRequest;
+import com.tcg.catalogservice.dto.ProductoResponse;
+import com.tcg.catalogservice.model.ProductoSelladoCatalogo;
 import com.tcg.catalogservice.model.Publicacion;
 import com.tcg.catalogservice.model.TipoItem;
 import com.tcg.catalogservice.model.UsuarioRef;
 import com.tcg.catalogservice.repository.CartaCatalogoRepository;
 import com.tcg.catalogservice.repository.JuegoTcgRepository;
+import com.tcg.catalogservice.repository.ProductoSelladoRepository;
 import com.tcg.catalogservice.repository.PublicacionRepository;
 import com.tcg.catalogservice.repository.UsuarioRefRepository;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -32,16 +36,19 @@ public class CatalogoService {
 
     private final JuegoTcgRepository juegoRepository;
     private final CartaCatalogoRepository cartaRepository;
+    private final ProductoSelladoRepository productoRepository;
     private final PublicacionRepository publicacionRepository;
     private final UsuarioRefRepository usuarioRepository;
 
     public CatalogoService(
             JuegoTcgRepository juegoRepository,
             CartaCatalogoRepository cartaRepository,
+            ProductoSelladoRepository productoRepository,
             PublicacionRepository publicacionRepository,
             UsuarioRefRepository usuarioRepository) {
         this.juegoRepository = juegoRepository;
         this.cartaRepository = cartaRepository;
+        this.productoRepository = productoRepository;
         this.publicacionRepository = publicacionRepository;
         this.usuarioRepository = usuarioRepository;
     }
@@ -164,6 +171,106 @@ public class CatalogoService {
         }
         publicacion.setEstadoPublicacion(estado);
         return PublicacionResponse.from(publicacion);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<ProductoResponse> searchProducts(
+            String game, String tipo, String idioma, String query, boolean soloActivos, Pageable pageable) {
+        return productoRepository.search(
+                blankAsEmpty(game), blankAsEmpty(tipo), blankAsEmpty(idioma), blankAsEmpty(query), soloActivos, pageable)
+                .map(ProductoResponse::from);
+    }
+
+    @Transactional(readOnly = true)
+    public ProductoResponse getProduct(Long id) {
+        return ProductoResponse.from(findProduct(id));
+    }
+
+    @Transactional
+    public ProductoResponse createProduct(ProductoRequest request) {
+        JuegoTcg juego = juegoRepository.findById(request.juegoId().intValue())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Juego TCG no encontrado"));
+        ProductoSelladoCatalogo producto = new ProductoSelladoCatalogo(
+                juego,
+                request.nombre().trim(),
+                request.tipoProducto().trim().toUpperCase(),
+                request.precioReferencia());
+        producto.setSetColeccion(blankAsNull(request.setColeccion()));
+        producto.setDescripcion(blankAsNull(request.descripcion()));
+        producto.setIdioma(request.idioma() == null || request.idioma().isBlank()
+                ? "ES" : request.idioma().trim().toUpperCase());
+        producto.setStock(request.stock() == null ? 0 : request.stock());
+        producto.setDestacado(request.destacado() == null ? false : request.destacado());
+        producto.setActivo(request.activo() == null ? true : request.activo());
+        producto.setImagenUrl(blankAsNull(request.imagenUrl()));
+        try {
+            return ProductoResponse.from(productoRepository.save(producto));
+        } catch (DataIntegrityViolationException exception) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya existe un producto con ese juego y nombre");
+        }
+    }
+
+    @Transactional
+    public ProductoResponse updateProduct(Long id, ProductoRequest request) {
+        ProductoSelladoCatalogo producto = findProduct(id);
+        if (request.juegoId() != null) {
+            JuegoTcg juego = juegoRepository.findById(request.juegoId().intValue())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Juego TCG no encontrado"));
+            producto.setJuego(juego);
+        }
+        if (request.nombre() != null && !request.nombre().isBlank()) {
+            producto.setNombre(request.nombre().trim());
+        }
+        if (request.tipoProducto() != null && !request.tipoProducto().isBlank()) {
+            producto.setTipoProducto(request.tipoProducto().trim().toUpperCase());
+        }
+        if (request.setColeccion() != null) {
+            producto.setSetColeccion(blankAsNull(request.setColeccion()));
+        }
+        if (request.precioReferencia() != null) {
+            if (request.precioReferencia().signum() <= 0) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El precio debe ser mayor que cero");
+            }
+            producto.setPrecioReferencia(request.precioReferencia());
+        }
+        if (request.descripcion() != null) {
+            producto.setDescripcion(blankAsNull(request.descripcion()));
+        }
+        if (request.idioma() != null && !request.idioma().isBlank()) {
+            producto.setIdioma(request.idioma().trim().toUpperCase());
+        }
+        if (request.stock() != null) {
+            if (request.stock() < 0) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El stock no puede ser negativo");
+            }
+            producto.setStock(request.stock());
+        }
+        if (request.destacado() != null) {
+            producto.setDestacado(request.destacado());
+        }
+        if (request.activo() != null) {
+            producto.setActivo(request.activo());
+        }
+        if (request.imagenUrl() != null) {
+            producto.setImagenUrl(blankAsNull(request.imagenUrl()));
+        }
+        return ProductoResponse.from(productoRepository.save(producto));
+    }
+
+    @Transactional
+    public ProductoResponse updateStock(Long id, int delta) {
+        ProductoSelladoCatalogo producto = findProduct(id);
+        int nuevo = producto.getStock() + delta;
+        if (nuevo < 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Stock insuficiente");
+        }
+        producto.setStock(nuevo);
+        return ProductoResponse.from(productoRepository.save(producto));
+    }
+
+    private ProductoSelladoCatalogo findProduct(Long id) {
+        return productoRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Producto no encontrado"));
     }
 
     private CartaCatalogo findCard(Long id) {

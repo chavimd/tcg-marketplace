@@ -24,3 +24,6 @@ desktop.ini
 
 # Logs
 *.log
+
+# Scripts y logs de verificación locales
+_claude/

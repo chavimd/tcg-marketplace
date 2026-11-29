@@ -36,3 +36,8 @@ management:
 app:
   jwt:
     secret: ${JWT_SECRET:tcg-local-development-secret-change-me}
+  trades:
+    # Propuestas PENDIENTE más viejas que esto pasan a EXPIRADA (job programado).
+    expiracion-dias: ${TRADES_EXPIRACION_DIAS:14}
+    # Cada hora en punto; "-" desactiva el job.
+    expiracion-cron: "${TRADES_EXPIRACION_CRON:0 0 * * * *}"

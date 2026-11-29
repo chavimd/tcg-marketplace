@@ -5,9 +5,12 @@ import com.tcg.catalogservice.dto.CartaResponse;
 import com.tcg.catalogservice.dto.EstadoPublicacionRequest;
 import com.tcg.catalogservice.dto.JuegoResponse;
 import com.tcg.catalogservice.dto.JuegoRequest;
+import com.tcg.catalogservice.dto.ProductoRequest;
+import com.tcg.catalogservice.dto.ProductoResponse;
 import com.tcg.catalogservice.dto.PublicacionGrantRequest;
 import com.tcg.catalogservice.dto.PublicacionResponse;
 import com.tcg.catalogservice.service.CatalogoService;
+import com.tcg.catalogservice.service.ImageStorageService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -22,6 +25,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
@@ -33,9 +37,11 @@ import java.util.List;
 public class CatalogoController {
 
     private final CatalogoService catalogoService;
+    private final ImageStorageService imageStorageService;
 
-    public CatalogoController(CatalogoService catalogoService) {
+    public CatalogoController(CatalogoService catalogoService, ImageStorageService imageStorageService) {
         this.catalogoService = catalogoService;
+        this.imageStorageService = imageStorageService;
     }
 
     @GetMapping("/games")
@@ -64,6 +70,44 @@ public class CatalogoController {
     @GetMapping("/cards/{id}")
     public CartaResponse getCard(@PathVariable Long id) {
         return catalogoService.getCard(id);
+    }
+
+    @GetMapping("/products")
+    public Page<ProductoResponse> products(
+            @RequestParam(required = false) String game,
+            @RequestParam(required = false) String tipo,
+            @RequestParam(required = false) String idioma,
+            @RequestParam(required = false) String q,
+            @RequestParam(defaultValue = "true") boolean soloActivos,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "24") int size) {
+        return catalogoService.searchProducts(
+                game, tipo, idioma, q, soloActivos,
+                pageRequest(page, size, Sort.by("nombre").ascending()));
+    }
+
+    @GetMapping("/products/{id}")
+    public ProductoResponse getProduct(@PathVariable Long id) {
+        return catalogoService.getProduct(id);
+    }
+
+    @PostMapping("/products")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasRole('ADMIN')")
+    public ProductoResponse createProduct(@Valid @RequestBody ProductoRequest request) {
+        return catalogoService.createProduct(request);
+    }
+
+    @PatchMapping("/products/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ProductoResponse updateProduct(@PathVariable Long id, @Valid @RequestBody ProductoRequest request) {
+        return catalogoService.updateProduct(id, request);
+    }
+
+    @PatchMapping("/products/{id}/stock")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ProductoResponse adjustStock(@PathVariable Long id, @RequestParam int delta) {
+        return catalogoService.updateStock(id, delta);
     }
 
     @PostMapping("/cards")
@@ -112,6 +156,15 @@ public class CatalogoController {
             @PathVariable Long id,
             @Valid @RequestBody EstadoPublicacionRequest request) {
         return catalogoService.updateStatus(requireUserId(authentication), id, request.estado());
+    }
+
+    @PostMapping(value = "/admin/images", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasRole('ADMIN')")
+    public java.util.Map<String, String> uploadImage(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "folder", required = false) String folder) throws java.io.IOException {
+        String url = imageStorageService.upload(file, folder);
+        return java.util.Map.of("url", url);
     }
 
     private PageRequest pageRequest(int page, int size, Sort sort) {

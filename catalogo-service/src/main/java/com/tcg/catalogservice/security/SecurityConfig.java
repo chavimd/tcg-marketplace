@@ -24,6 +24,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET,
                                 "/api/cards", "/api/cards/**",
                                 "/api/games",
+                                "/api/products", "/api/products/**",
                                 "/api/publications", "/api/publications/**").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
                         .requestMatchers("/error").permitAll()

@@ -24,6 +24,21 @@ services:
       timeout: 5s
       retries: 20
 
+  # Almacenamiento de imágenes compatible S3. La API queda en 9000 y la consola
+  # en http://localhost:9001. El bucket lo crea catalogo-service en la primera subida.
+  minio:
+    image: elestio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${R2_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${R2_SECRET_KEY:-minioadmin}
+    volumes:
+      - minio_data:/data
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    restart: unless-stopped
+
   auth-service:
     build:
       context: .
@@ -149,3 +164,4 @@ services:
 
 volumes:
   db_data:
+  minio_data:

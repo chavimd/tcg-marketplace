@@ -1,9 +1,12 @@
-import { useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 
 const links = [
   { to: "/catalogo", label: "Catálogo" },
+  { to: "/tienda", label: "Tienda" },
+  { to: "/carrito", label: "Carrito" },
   { to: "/coleccion", label: "Mi colección" },
   { to: "/trueques", label: "Trueques" },
 ];
@@ -18,10 +21,29 @@ export function Layout() {
   const { user, loading, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const [cartCount, setCartCount] = useState(0);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
   }, [location.pathname]);
+
+  const refreshCart = useCallback(() => {
+    if (!user) {
+      setCartCount(0);
+      return;
+    }
+    api<{ totalItems: number }>("/api/cart")
+      .then((cart) => setCartCount(cart.totalItems))
+      .catch(() => setCartCount(0));
+  }, [user]);
+
+  useEffect(() => {
+    refreshCart();
+    window.addEventListener("cart:changed", refreshCart);
+    return () => window.removeEventListener("cart:changed", refreshCart);
+  }, [refreshCart, location.pathname]);
+
+  const navLinks = user ? [...links, { to: "/pedidos", label: "Mis pedidos" }] : links;
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -45,11 +67,28 @@ export function Layout() {
             aria-label="Principal"
             className="order-3 -mx-5 flex w-full items-stretch gap-6 overflow-x-auto px-5 md:order-2 md:mx-0 md:w-auto md:min-w-0 md:flex-1 md:px-0"
           >
-            {links.map((link) => (
-              <NavLink key={link.to} to={link.to} className={navClass}>
+            {navLinks.map((link) => (
+              <NavLink
+                key={link.to}
+                to={link.to}
+                className={navClass}
+                aria-label={
+                  link.to === "/carrito" && cartCount > 0
+                    ? `Carrito, ${cartCount} ${cartCount === 1 ? "artículo" : "artículos"}`
+                    : undefined
+                }
+              >
                 {({ isActive }) => (
                   <>
                     {link.label}
+                    {link.to === "/carrito" && cartCount > 0 ? (
+                      <span
+                        className="tabnum ml-1.5 inline-flex min-w-[1.15rem] justify-center rounded-full bg-signal px-1 text-[0.625rem] font-semibold leading-[1.15rem] text-paper"
+                        aria-hidden="true"
+                      >
+                        {cartCount}
+                      </span>
+                    ) : null}
                     <span
                       className={`absolute inset-x-0 bottom-0 h-0.5 ${isActive ? "bg-signal" : "bg-transparent"}`}
                       aria-hidden="true"
@@ -78,7 +117,7 @@ export function Layout() {
               <span className="h-8 w-24 animate-pulse rounded bg-paper-2" aria-hidden="true" />
             ) : user ? (
               <>
-                <Link to="/coleccion" className="hidden text-sm font-medium sm:inline">
+                <Link to="/cuenta" className="hidden text-sm font-medium sm:inline">
                   @{user.username}
                 </Link>
                 <button

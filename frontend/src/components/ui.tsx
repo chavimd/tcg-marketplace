@@ -5,7 +5,7 @@ export function StatusBadge({ estado }: { estado: string }) {
   const tone =
     estado === "PENDIENTE"
       ? "border-signal text-signal"
-      : estado === "ACEPTADA" || estado === "DISPONIBLE"
+      : estado === "ACEPTADA" || estado === "DISPONIBLE" || estado === "PAGADA" || estado === "ENVIADA"
         ? "border-ink text-ink"
         : "border-rule text-muted";
 

@@ -38,6 +38,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             var claims = jwtService.parseToken(authorization.substring(7));
             String username = claims.getSubject();
             String role = claims.get("role", String.class);
+            if (jwtService.esRefresh(claims)) {
+                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Refresh token no sirve como access token");
+                return;
+            }
             if (username == null || username.isBlank()
                     || role == null || !List.of("CLIENTE", "ADMIN").contains(role)) {
                 response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Invalid bearer token");

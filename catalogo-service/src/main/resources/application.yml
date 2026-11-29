@@ -36,3 +36,14 @@ management:
 app:
   jwt:
     secret: ${JWT_SECRET:tcg-local-development-secret-change-me}
+  storage:
+    r2:
+      # Si endpoint está vacío se usa https://<account-id>.r2.cloudflarestorage.com.
+      endpoint: ${R2_ENDPOINT:}
+      account-id: ${R2_ACCOUNT_ID:}
+      bucket: ${R2_BUCKET:}
+      access-key: ${R2_ACCESS_KEY:}
+      secret-key: ${R2_SECRET_KEY:}
+      region: ${R2_REGION:auto}
+      public-read: ${R2_PUBLIC_READ:false}
+      public-base-url: ${R2_PUBLIC_BASE_URL:}

@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { api, clearToken, getToken, saveToken } from "./api";
+import { api, clearToken, getRefreshToken, getToken, saveSession } from "./api";
 import type { AuthResponse, Usuario } from "./types";
 
 interface AuthContextValue {
@@ -16,6 +16,7 @@ interface AuthContextValue {
   login: (username: string, password: string) => Promise<void>;
   register: (username: string, email: string, password: string) => Promise<void>;
   logout: () => void;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -59,7 +60,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       method: "POST",
       body: { username, password },
     });
-    saveToken(auth.accessToken);
+    saveSession(auth.accessToken, auth.refreshToken);
     setUser(auth.user);
   }, []);
 
@@ -68,18 +69,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       method: "POST",
       body: { username, email, password },
     });
-    saveToken(auth.accessToken);
+    saveSession(auth.accessToken, auth.refreshToken);
     setUser(auth.user);
   }, []);
 
   const logout = useCallback(() => {
+    const refreshToken = getRefreshToken();
+    if (refreshToken) {
+      // Revoca el refresh en el servidor; si falla la red, la sesión local igual se cierra.
+      void api<void>("/api/auth/logout", { method: "POST", body: { refreshToken } }).catch(
+        () => undefined,
+      );
+    }
     clearToken();
     setUser(null);
   }, []);
 
+  const changePassword = useCallback(
+    async (currentPassword: string, newPassword: string) => {
+      await api<void>("/api/auth/me/password", {
+        method: "PATCH",
+        body: { currentPassword, newPassword },
+      });
+      // El backend revoca los refresh tokens: hay que volver a entrar.
+      clearToken();
+      setUser(null);
+    },
+    [],
+  );
+
   const value = useMemo<AuthContextValue>(
-    () => ({ user, loading, login, register, logout }),
-    [user, loading, login, register, logout],
+    () => ({ user, loading, login, register, logout, changePassword }),
+    [user, loading, login, register, logout, changePassword],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

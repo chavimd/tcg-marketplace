@@ -3,7 +3,7 @@
 --
 -- Este script NO es una migración Flyway. Es un reset de la base para demo:
 -- borra trueques, mensajes, publicaciones, catálogo y los usuarios sembrados,
--- y vuelve a crear un catálogo creíble con tres juegos.
+-- y vuelve a crear un catálogo creíble con cuatro juegos y productos de tienda.
 --
 --   psql -h localhost -U postgres -d tcg_db -f db/seed.sql
 --
@@ -42,7 +42,8 @@ ON CONFLICT (username) DO UPDATE SET
 INSERT INTO juegos_tcg (nombre, descripcion) VALUES
     ('Pokemon', 'Cartas coleccionables de Pokemon. Desde Base Set hasta las ilustraciones alternativas más buscadas.'),
     ('Yu-Gi-Oh!', 'Duelos, monstruos icónicos y rarezas clásicas de Konami.'),
-    ('Magic', 'El juego de cartas coleccionables original: tierras, hechizos y planeswalkers.')
+    ('Magic', 'El juego de cartas coleccionables original: tierras, hechizos y planeswalkers.'),
+    ('One Piece', 'Cartas del anime de Eiichiro Oda: tripulaciones, frutas del diablo y lideres.')
 ON CONFLICT (nombre) DO UPDATE SET descripcion = EXCLUDED.descripcion;
 
 INSERT INTO cartas_catalogo
@@ -126,6 +127,60 @@ FROM (VALUES
 JOIN usuarios u ON u.username = v.username
 JOIN cartas_catalogo c
     ON c.nombre = v.nombre AND c.numero_set = v.numero_set AND c.set_nombre = v.set_nombre;
+
+-- Productos sellados de la tienda (no son intercambiables, solo compra).
+INSERT INTO producto_sellado_catalogo
+    (juego_id, nombre, tipo_producto, set_coleccion, precio_referencia, descripcion, idioma, stock, destacado, activo)
+SELECT j.id, v.nombre, v.tipo, v.set_coleccion, v.precio, v.descripcion, v.idioma, v.stock, v.destacado, true
+FROM (VALUES
+    ('Pokemon', 'Scarlet & Violet 151 Booster Bundle', 'BUNDLE', 'Scarlet & Violet 151', 780.00,
+     'Seis sobres de la colección 151 con los Pokemon originales.', 'ES', 12, true),
+    ('Pokemon', 'Evolving Skies Booster Box', 'BOOSTER_BOX', 'Evolving Skies', 4200.00,
+     'Caja sellada de 36 sobres. La expansión de los Eeveelutions.', 'EN', 4, true),
+    ('Pokemon', 'Paldean Fates Booster Bundle', 'BUNDLE', 'Paldean Fates', 650.00,
+     'Bundle de seis sobres con brillos y ex especiales.', 'ES', 10, false),
+    ('Pokemon', 'Crown Zenith Elite Trainer Box', 'MYSTERY_BOX', 'Crown Zenith', 1250.00,
+     'ETB con diez sobres, dados, fundas y accesorios.', 'ES', 6, false),
+    ('Pokemon', 'VSTAR Universe Booster Box', 'BOOSTER_BOX', 'VSTAR Universe', 3900.00,
+     'Caja japonesa de 20 sobres con arte exclusivo.', 'JP', 3, true),
+
+    ('Yu-Gi-Oh!', '25th Anniversary Rarity Collection Booster', 'SOBRE', 'Rarity Collection', 180.00,
+     'Sobre con rarezas coleccionistas del 25 aniversario.', 'EN', 40, true),
+    ('Yu-Gi-Oh!', 'Legend of Blue Eyes Booster Box', 'BOOSTER_BOX', 'Legend of Blue Eyes', 5600.00,
+     'Caja de 24 sobres del set inaugural, reimpresión.', 'EN', 2, true),
+    ('Yu-Gi-Oh!', 'Maze of Memories Booster Box', 'BOOSTER_BOX', 'Maze of Memories', 2800.00,
+     'Caja de 24 sobres con soporte para mazos clásicos.', 'ES', 5, false),
+    ('Yu-Gi-Oh!', 'Speed Duel Starter Deck', 'BUNDLE', 'Speed Duel', 420.00,
+     'Dos mazos listos para jugar con cartas promocionales.', 'ES', 8, false),
+
+    ('Magic', 'Modern Horizons 3 Play Booster Box', 'BOOSTER_BOX', 'Modern Horizons 3', 6800.00,
+     'Caja de 30 sobres de la expansión más potente del año.', 'EN', 3, true),
+    ('Magic', 'Foundations Play Booster', 'SOBRE', 'Foundations', 95.00,
+     'Sobre individual de la colección base de Magic.', 'ES', 60, false),
+    ('Magic', 'Bloomburrow Collector Booster', 'SOBRE', 'Bloomburrow', 320.00,
+     'Sobre coleccionista con arte alternativo y foil garantizado.', 'EN', 15, true),
+    ('Magic', 'Lord of the Rings Bundle', 'BUNDLE', 'The Lord of the Rings', 900.00,
+     'Bundle con ocho sobres y accesorios temáticos.', 'ES', 7, false),
+
+    ('One Piece', 'Romance Dawn Booster Box', 'BOOSTER_BOX', 'Romance Dawn', 3400.00,
+     'Caja de 24 sobres de la primera expansión de One Piece.', 'EN', 5, true),
+    ('One Piece', 'Paramount War Booster Box', 'BOOSTER_BOX', 'Paramount War', 3600.00,
+     'Caja de 24 sobres centrada en la guerra de Marineford.', 'EN', 4, true),
+    ('One Piece', '500 Years in the Future Booster', 'SOBRE', '500 Years in the Future', 140.00,
+     'Sobre individual con lideres y personajes del futuro.', 'ES', 50, false),
+    ('One Piece', 'Starter Deck Luffy', 'BUNDLE', 'Starter Deck', 380.00,
+     'Mazo inicial de Monkey D. Luffy listo para jugar.', 'ES', 10, false)
+) AS v(juego, nombre, tipo, set_coleccion, precio, descripcion, idioma, stock, destacado)
+JOIN juegos_tcg j ON j.nombre = v.juego
+ON CONFLICT (juego_id, nombre) DO UPDATE SET
+    tipo_producto = EXCLUDED.tipo_producto,
+    set_coleccion = EXCLUDED.set_coleccion,
+    precio_referencia = EXCLUDED.precio_referencia,
+    descripcion = EXCLUDED.descripcion,
+    idioma = EXCLUDED.idioma,
+    stock = EXCLUDED.stock,
+    destacado = EXCLUDED.destacado,
+    activo = true;
 
 -- Un trueque pendiente de ejemplo: bob ofrece un Pikachu por el Dark Magician de carol.
 INSERT INTO propuesta_trade (usuario_emisor_id, usuario_receptor_id, estado, created_at)

@@ -14,18 +14,24 @@ import com.tcg.tradeservice.repository.PropuestaTradeRepository;
 import com.tcg.tradeservice.repository.PublicacionRepository;
 import com.tcg.tradeservice.repository.UsuarioRefRepository;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -122,6 +128,22 @@ class TradeServiceTests {
     }
 
     @Test
+    void acceptingTradeHidesPublicationWhenStockReachesZero() {
+        Publicacion aliceOffer = publicacion(10L, alice, pikachu, 1, "DISPONIBLE", new BigDecimal("10.00"));
+        PropuestaTrade propuesta = propuesta(alice, bob);
+        propuesta.addItem(new ItemTrade(aliceOffer, RolItem.OFERTA, 1));
+
+        when(propuestaRepository.findByIdForUpdate(4L)).thenReturn(Optional.of(propuesta));
+        when(publicacionRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(aliceOffer));
+        when(publicacionRepository.findCartaDeUsuario(2L, 100L)).thenReturn(Optional.empty());
+
+        tradeService.accept(4L, 2L);
+
+        assertEquals(0, aliceOffer.getStock());
+        verify(aliceOffer).setEstadoPublicacion("OCULTA");
+    }
+
+    @Test
     void onlyProposerCanCancel() {
         PropuestaTrade propuesta = propuesta(alice, bob);
         when(propuestaRepository.findByIdForUpdate(4L)).thenReturn(Optional.of(propuesta));
@@ -129,6 +151,51 @@ class TradeServiceTests {
         var error = assertThrows(ResponseStatusException.class, () -> tradeService.cancel(4L, 2L));
         assertEquals(HttpStatus.FORBIDDEN, error.getStatusCode());
         assertEquals(EstadoPropuesta.PENDIENTE, propuesta.getEstado());
+    }
+
+    @Test
+    void expiracionMarcaPendientesViejas() {
+        when(propuestaRepository.expirarPendientes(any(), any(), any())).thenReturn(3);
+
+        int expiradas = tradeService.expirarPendientes(14);
+
+        assertEquals(3, expiradas);
+        verify(propuestaRepository).expirarPendientes(
+                eq(EstadoPropuesta.EXPIRADA), eq(EstadoPropuesta.PENDIENTE), any(Instant.class));
+    }
+
+    @Test
+    void expiracionConPlazoInvalidoNoTocaLaBase() {
+        assertEquals(0, tradeService.expirarPendientes(0));
+        verify(propuestaRepository, never()).expirarPendientes(any(), any(), any());
+    }
+
+    @Test
+    void listadoVacioConservaLaPagina() {
+        when(usuarioRepository.findById(1L)).thenReturn(Optional.of(alice));
+        when(propuestaRepository.findIdsForUser(eq("alice"), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(), PageRequest.of(2, 5), 12));
+
+        var pagina = tradeService.listForUser(1L, null, PageRequest.of(2, 5));
+
+        assertTrue(pagina.getContent().isEmpty());
+        assertEquals(12, pagina.getTotalElements());
+        assertEquals(2, pagina.getNumber());
+        verify(propuestaRepository, never()).findDetailedByIds(any());
+    }
+
+    @Test
+    void listadoFiltraPorEstadoEnLaConsulta() {
+        when(usuarioRepository.findById(1L)).thenReturn(Optional.of(alice));
+        when(propuestaRepository.findIdsForUserByEstado(
+                eq("alice"), eq(EstadoPropuesta.PENDIENTE), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 20), 0));
+
+        tradeService.listForUser(1L, EstadoPropuesta.PENDIENTE, PageRequest.of(0, 20));
+
+        verify(propuestaRepository).findIdsForUserByEstado(
+                eq("alice"), eq(EstadoPropuesta.PENDIENTE), any(Pageable.class));
+        verify(propuestaRepository, never()).findIdsForUser(any(), any());
     }
 
     private static UsuarioRef usuario(Long id, String username) {

@@ -12,11 +12,16 @@ import com.tcg.tradeservice.model.UsuarioRef;
 import com.tcg.tradeservice.repository.PropuestaTradeRepository;
 import com.tcg.tradeservice.repository.PublicacionRepository;
 import com.tcg.tradeservice.repository.UsuarioRefRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -25,7 +30,10 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 public class TradeService {
@@ -91,12 +99,66 @@ public class TradeService {
     }
 
     @Transactional(readOnly = true)
-    public List<PropuestaResponse> listForUser(Long userId) {
+    public Page<PropuestaResponse> listAll(EstadoPropuesta estado, Pageable pageable) {
+        Page<Long> ids = estado == null
+                ? propuestaRepository.findIds(pageable)
+                : propuestaRepository.findIdsByEstado(estado, pageable);
+        return toPage(ids);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<PropuestaResponse> listForUser(Long userId, EstadoPropuesta estado, Pageable pageable) {
         UsuarioRef usuario = usuarioRepository.findById(userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Usuario no encontrado"));
-        return propuestaRepository.findAllForUser(usuario.getUsername()).stream()
+        Page<Long> ids = estado == null
+                ? propuestaRepository.findIdsForUser(usuario.getUsername(), pageable)
+                : propuestaRepository.findIdsForUserByEstado(usuario.getUsername(), estado, pageable);
+        return toPage(ids);
+    }
+
+    /**
+     * Carga el detalle de la página de ids respetando el orden original (el `in` de SQL no
+     * garantiza orden).
+     */
+    private Page<PropuestaResponse> toPage(Page<Long> ids) {
+        if (ids.getContent().isEmpty()) {
+            return new PageImpl<>(List.of(), ids.getPageable(), ids.getTotalElements());
+        }
+        Map<Long, PropuestaTrade> porId = propuestaRepository.findDetailedByIds(ids.getContent()).stream()
+                .collect(Collectors.toMap(PropuestaTrade::getId, Function.identity()));
+        List<PropuestaResponse> contenido = ids.getContent().stream()
+                .map(porId::get)
+                .filter(Objects::nonNull)
                 .map(PropuestaResponse::from)
                 .toList();
+        return new PageImpl<>(contenido, ids.getPageable(), ids.getTotalElements());
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Long> resumenPorEstado() {
+        Map<String, Long> resumen = new LinkedHashMap<>();
+        for (EstadoPropuesta estado : EstadoPropuesta.values()) {
+            resumen.put(estado.name(), 0L);
+        }
+        for (Object[] fila : propuestaRepository.contarPorEstado()) {
+            resumen.put(((EstadoPropuesta) fila[0]).name(), ((Number) fila[1]).longValue());
+        }
+        return resumen;
+    }
+
+    /**
+     * Marca como EXPIRADA las propuestas que siguen PENDIENTE pasado el plazo. No toca
+     * stock: una propuesta pendiente nunca reservó inventario, solo comprometía la vista
+     * del emisor.
+     */
+    @Transactional
+    public int expirarPendientes(int dias) {
+        if (dias < 1) {
+            return 0;
+        }
+        Instant limite = Instant.now().minus(Duration.ofDays(dias));
+        return propuestaRepository.expirarPendientes(
+                EstadoPropuesta.EXPIRADA, EstadoPropuesta.PENDIENTE, limite);
     }
 
     @Transactional(readOnly = true)
@@ -153,6 +215,11 @@ public class TradeService {
                     ? propuesta.getReceptor()
                     : propuesta.getEmisor();
             origen.setStock(origen.getStock() - item.getCantidad());
+            if (origen.getStock() == 0) {
+                // No se borra: item_trade referencia la publicación (ON DELETE CASCADE)
+                // y se perdería el historial. Ocultarla la saca del catálogo.
+                origen.setEstadoPublicacion("OCULTA");
+            }
 
             Publicacion destino = publicacionRepository
                     .findCartaDeUsuario(destinoUsuario.getId(), origen.getCarta().getId())

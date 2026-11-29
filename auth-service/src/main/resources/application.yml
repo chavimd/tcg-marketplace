@@ -45,4 +45,8 @@ app:
   jwt:
     # Sobrescribir con JWT_SECRET fuera del entorno local.
     secret: ${JWT_SECRET:tcg-local-development-secret-change-me}
-    expiration-seconds: ${JWT_EXPIRATION_SECONDS:3600}
+    # Access token corto: el front lo renueva con el refresh token.
+    expiration-seconds: ${JWT_EXPIRATION_SECONDS:900}
+    refresh-expiration-seconds: ${JWT_REFRESH_EXPIRATION_SECONDS:604800}
+    # Barrido diario de refresh tokens vencidos.
+    limpieza-cron: "${JWT_LIMPIEZA_CRON:0 0 4 * * *}"

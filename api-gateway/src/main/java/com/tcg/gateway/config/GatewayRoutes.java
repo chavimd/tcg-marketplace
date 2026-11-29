@@ -33,6 +33,15 @@ public class GatewayRoutes {
                 .route("catalog-cards", route -> route
                         .path("/api/cards/**", "/api/inventory/**")
                         .uri(catalogUrl))
+                .route("catalog-products", route -> route
+                        .path("/api/products", "/api/products/**")
+                        .uri(catalogUrl))
+                .route("catalog-cart", route -> route
+                        .path("/api/cart", "/api/cart/**", "/api/orders", "/api/orders/**")
+                        .uri(catalogUrl))
+                .route("catalog-admin", route -> route
+                        .path("/api/admin", "/api/admin/**")
+                        .uri(catalogUrl))
                 .route("chat-history", route -> route
                         .path("/api/trades/*/messages")
                         .uri(chatUrl))

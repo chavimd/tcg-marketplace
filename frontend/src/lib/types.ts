@@ -1,4 +1,4 @@
-export type Rol = "USER" | "ADMIN";
+export type Rol = "CLIENTE" | "ADMIN";
 
 export interface Juego {
   id: number;
@@ -36,6 +36,60 @@ export interface Publicacion {
   createdAt: string;
 }
 
+export interface Producto {
+  id: number;
+  juegoId: number;
+  juegoNombre: string;
+  nombre: string;
+  tipoProducto: string;
+  setColeccion: string | null;
+  precioReferencia: number;
+  descripcion: string | null;
+  idioma: string;
+  stock: number;
+  destacado: boolean;
+  activo: boolean;
+  imagenUrl: string | null;
+}
+
+export interface CarritoItemResponse {
+  id: number;
+  productoId: number;
+  nombre: string;
+  imagenUrl: string | null;
+  precioUnitario: number;
+  cantidad: number;
+  subtotal: number;
+}
+
+export interface CarritoResponse {
+  carritoId: number | null;
+  items: CarritoItemResponse[];
+  total: number;
+  totalItems: number;
+}
+
+export interface DetalleOrdenResponse {
+  id: number | null;
+  productoId: number | null;
+  nombreSnapshot: string;
+  cantidad: number;
+  precioUnitario: number;
+  subtotal: number;
+}
+
+export interface OrdenResponse {
+  id: number;
+  total: number;
+  estado: string;
+  metodoPago: string;
+  direccionEnvio: string | null;
+  notas: string | null;
+  createdAt: string;
+  comprador: string | null;
+  items: DetalleOrdenResponse[];
+}
+
 export interface Page<T> {
   content: T[];
   totalElements: number;
@@ -51,16 +105,18 @@ export interface Usuario {
   username: string;
   email: string;
   rol: Rol;
+  createdAt?: string;
 }
 
 export interface AuthResponse {
   accessToken: string;
+  refreshToken: string;
   tokenType: string;
   expiresInSeconds: number;
   user: Usuario;
 }
 
-export type EstadoPropuesta = "PENDIENTE" | "ACEPTADA" | "RECHAZADA" | "CANCELADA";
+export type EstadoPropuesta = "PENDIENTE" | "ACEPTADA" | "RECHAZADA" | "CANCELADA" | "EXPIRADA";
 
 export interface Participante {
   id: number;

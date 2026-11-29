@@ -64,7 +64,7 @@ class JwtValidationFilterTests {
 
     @Test
     void allowsPublicCatalogReadsWithoutToken() {
-        for (String path : new String[]{"/api/cards", "/api/games", "/api/publications"}) {
+        for (String path : new String[]{"/api/cards", "/api/games", "/api/publications", "/api/products"}) {
             var exchange = MockServerWebExchange.from(MockServerHttpRequest.get(path).build());
             AtomicBoolean forwarded = new AtomicBoolean();
 

@@ -1,7 +1,9 @@
 # AGENTS.md
 
-Marketplace de **intercambios** de cartas TCG (Pokémon, Yu-Gi-Oh!, Magic). No hay ventas,
-carrito ni saldo: todo valor de carta se muestra como “valor de referencia”. Código,
+Marketplace de **intercambios** de cartas TCG (Pokémon, Yu-Gi-Oh!, Magic). El intercambio es
+carta por carta y **sin precio de venta**: el valor de una carta se muestra como “valor de
+referencia” y el dinero, si lo hay, se acuerda por chat fuera de la app. Además hay una
+**tienda de productos sellados** con carrito y pedidos, sin pago real ni saldo. Código,
 comentarios y UI están en español; respetá los nombres de dominio existentes.
 
 ## Arquitectura
@@ -15,6 +17,10 @@ comentarios y UI están en español; respetá los nombres de dominio existentes.
 - `frontend/`: React 19 + Vite + TypeScript + Tailwind v4. Vite (5173) hace proxy de
   `/api` y `/ws` a `localhost:8080`. No hay ESLint; el typecheck corre dentro de
   `npm run build`.
+- Imágenes: MinIO en Docker (`elestio/minio`, API 9000, consola 9001) vía AWS SDK S3.
+  `catalogo-service` crea el bucket y su política pública en la primera subida
+  (`R2_PUBLIC_READ=true`). No hace falta Cloudflare: si no hay credenciales, el admin
+  puede cargar la imagen por URL manual.
 
 ## Comandos
 
@@ -30,7 +36,7 @@ npm run typecheck   # tsc --noEmit
 npm run build       # typecheck + build de producción
 ```
 
-- No hay comando raíz para correr todo. Tests: auth 6, catálogo 1, trade 6, chat 3, gateway 7.
+- No hay comando raíz para correr todo. Tests: auth 6, catálogo 19, trade 11, chat 3, gateway 11.
 - Los tests **no requieren PostgreSQL**: auth/chat usan H2 (`src/test/resources/application.yml`);
   catálogo/trade/gateway son tests unitarios con Mockito.
 - `.env.local` **no se carga solo**: Spring Boot no lee ese archivo. Hay que exportar las
@@ -41,17 +47,30 @@ npm run build       # typecheck + build de producción
 - Flyway vive **solo** en `auth-service/src/main/resources/db/migration`. Los demás
   servicios arrancan con `ddl-auto: validate` y nunca crean tablas. Todo cambio de esquema
   es una migración `V*` nueva en ese directorio.
-- Tablas heredadas sin uso: `ordenes`, `detalle_orden`, `producto_sellado_catalogo`,
-  `usuarios.saldo_simulado`. No las uses para features nuevas.
+- `ordenes`, `detalle_orden`, `producto_sellado_catalogo` **sí se usan** (tienda y pedidos,
+  migraciones V3–V5). Solo `usuarios.saldo_simulado` quedó heredada: no la uses.
 - Estados e invariantes (hay CHECKs en la base):
-  - `propuesta_trade.estado`: `PENDIENTE|ACEPTADA|RECHAZADA|CANCELADA`
+  - `propuesta_trade.estado`: `PENDIENTE|ACEPTADA|RECHAZADA|CANCELADA|EXPIRADA`
   - `item_trade.rol_item`: `OFERTA|SOLICITUD`; `cantidad > 0`
   - `publicacion_inventario.estado_publicacion`: `DISPONIBLE|RESERVADA|OCULTA`
   - `publicacion_inventario.precio_unitario > 0`
+  - `ordenes.estado`: `PENDIENTE|PAGADA|ENVIADA|CANCELADA`; desde `PENDIENTE` se puede
+    pagar o cancelar, desde `PAGADA` enviar o cancelar; `ENVIADA` y `CANCELADA` son finales.
+  - `ordenes.idempotency_key` es opcional y único por comprador (índice parcial). No lo
+    dupliques: el checkout lo usa para devolver la orden existente.
 - Aceptar un trueque transfiere stock con `SELECT … FOR UPDATE` en una sola transacción
   (`TradeService`). No modifiques stock ni publicaciones por fuera de ese flujo.
+- Cuando una publicación queda con stock 0 tras un trueque pasa a `OCULTA`; no se borra
+  porque `item_trade` la referencia con `ON DELETE CASCADE` y se perdería el historial.
+- Checkout y cancelación de pedidos también bloquean el producto con `findByIdForUpdate`.
+  Cancelar una orden `PENDIENTE`/`PAGADA` devuelve el stock; una `ENVIADA` no se cancela.
 - Reglas de negocio: solo el receptor acepta/rechaza, solo el emisor cancela, y no se puede
   ofrecer y solicitar la misma `carta.id`.
+- Las propuestas `PENDIENTE` vencen: `PropuestaExpirationJob` las pasa a `EXPIRADA` cada
+  hora (`TRADES_EXPIRACION_DIAS`, 14 por defecto). No toca stock; una pendiente no reserva.
+- Los listados grandes (`/api/trades`, `/api/trades/admin`, `/api/orders/admin`) devuelven
+  `Page<>` con `page`/`size`. Los trueques paginan ids y cargan el detalle después: paginar
+  con `EntityGraph` sobre `items` obliga a Hibernate a traer todo en memoria.
 - En JPQL con filtros opcionales se usan centinelas (`""`, `-1L`): Hibernate rechaza `null`.
 
 ## Gateway y seguridad
@@ -59,6 +78,12 @@ npm run build       # typecheck + build de producción
 - **El orden de rutas importa**: `/api/trades/*/messages` (chat) va antes de
   `/api/trades/**` (trade). Cualquier subruta nueva bajo `/api/trades` necesita su ruta
   propia antes del catch-all.
+- `RateLimitFilter` (orden -2, antes del JWT) limita login/registro, checkout y subida de
+  imágenes por IP + token; responde 429 con `Retry-After`. Usa `X-Real-IP` (lo escribe
+  nginx) y, si falta, la última entrada de `X-Forwarded-For`.
+- `POST /api/orders/checkout` acepta `Idempotency-Key`; el front la reutiliza entre
+  reintentos y el índice único resuelve carreras. Si agregás cabeceras nuevas al front,
+  sumalas a `CorsConfig.allowedHeaders`.
 - Cada `SecurityConfig` permite `DispatcherType.ERROR` y `/error`; sin eso los errores
   reales se convierten en 401/500 opacos. No lo quites.
 
@@ -71,7 +96,7 @@ npm run build       # typecheck + build de producción
 - Docker: `docker compose --env-file .env.local up -d --build` no siembra nada. Los datos
   demo se cargan aparte con `docker compose --env-file .env.local --profile seed run --rm seed`
   (el servicio `seed` está en profile y nunca corre con `up`). El frontend queda en
-  `http://localhost:3000` y el gateway en `8080`.
+  `http://localhost:3000`, el gateway en `8080` y MinIO en `9000` (consola `9001`).
 - La db del compose se publica en **5433** para no chocar con un PostgreSQL local en 5432.
 
 ## Frontend
@@ -80,8 +105,14 @@ npm run build       # typecheck + build de producción
   (`card-face`, `ticket`, `stamp`, `btn`, `field`) en vez de inventar estilos nuevos.
 - Las cartas sin `imagen_url` muestran una placa grabada con el monograma del juego; no
   agregues placeholders de imágenes externas.
+- Las imágenes subidas se redimensionan a 1200 px y se recomprimen a JPEG en el backend;
+  en el front usá `loading="lazy"` y `decoding="async"` (ya están en `CardFace`,
+  `Store` y `Cart`) para no saturar las grillas.
 - Al proponer un trueque, el front excluye ofrecer la misma `carta.id` que se solicita
   (el backend también la rechaza).
+- El checkout manda `Idempotency-Key` y conserva la clave si falla la red; no generes una
+  clave nueva por reintento. `nginx.conf` sirve `index.html` con `no-cache` y los assets
+  con hash como `immutable`: no cambies eso o los deploys quedan con bundles viejos.
 
 ## Verificación manual (gotchas)
 

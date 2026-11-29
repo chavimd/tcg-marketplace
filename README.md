@@ -42,6 +42,7 @@ Base: `tcg_db`. El esquema lo controla **Flyway** desde `auth-service`:
 | `V5__ordenes_created_at.sql` | `ordenes.created_at` para métricas por día/semana/mes |
 | `V6__ordenes_idempotencia.sql` | `ordenes.idempotency_key` con índice único parcial por comprador |
 | `V7__propuestas_expiradas.sql` | Estado `EXPIRADA` para trueques vencidos e índice parcial de pendientes |
+| `V8__refresh_tokens.sql` | `refresh_tokens` (hash SHA-256, vencimiento, revocación) para sesiones renovables |
 
 Los demás servicios arrancan con `ddl-auto: validate`: **nunca crean ni modifican tablas**.
 Para reconstruir la base desde cero basta con crear una base vacía y arrancar `auth-service`.
@@ -75,15 +76,17 @@ Todas las variables son opcionales en desarrollo, pero se recomienda usar un `.e
 | `DB_USERNAME` | `postgres` |
 | `DB_PASSWORD` | tu contraseña |
 | `JWT_SECRET` | cadena aleatoria de 32+ bytes |
+| `JWT_EXPIRATION_SECONDS` | `900` (access token de 15 min) |
+| `JWT_REFRESH_EXPIRATION_SECONDS` | `604800` (refresh token de 7 días) |
 | `FRONTEND_ORIGINS` | `http://localhost:5500,http://localhost:5173` |
 | `WEBSOCKET_ALLOWED_ORIGINS` | mismos orígenes |
-| `R2_ENDPOINT` | `http://localhost:9000` (MinIO local) |
-| `R2_BUCKET` | `tcg-marketplace` |
-| `R2_ACCESS_KEY` | `minioadmin` |
-| `R2_SECRET_KEY` | `minioadmin` |
-| `R2_REGION` | `us-east-1` |
-| `R2_PUBLIC_READ` | `true` para servir imágenes sin firma |
-| `R2_PUBLIC_BASE_URL` | `http://localhost:9000/tcg-marketplace` |
+| `STORAGE_ENDPOINT` | `http://localhost:9000` (MinIO local) |
+| `STORAGE_BUCKET` | `tcg-marketplace` |
+| `STORAGE_ACCESS_KEY` | `minioadmin` |
+| `STORAGE_SECRET_KEY` | `minioadmin` |
+| `STORAGE_REGION` | `us-east-1` |
+| `STORAGE_PUBLIC_READ` | `true` para servir imágenes sin firma |
+| `STORAGE_PUBLIC_BASE_URL` | `http://localhost:9000/tcg-marketplace` |
 | `RATE_LIMIT_ENABLED` | `true` (por defecto) |
 | `RATE_LIMIT_LOGIN` | `10` intentos de login/registro por minuto y cliente |
 | `RATE_LIMIT_CHECKOUT` | `10` checkouts por minuto y cliente |
@@ -91,8 +94,11 @@ Todas las variables son opcionales en desarrollo, pero se recomienda usar un `.e
 | `TRADES_EXPIRACION_DIAS` | `14` días antes de marcar `EXPIRADA` una propuesta `PENDIENTE` |
 | `TRADES_EXPIRACION_CRON` | `0 0 * * * *` (cada hora); `-` desactiva el job |
 
-Si no hay credenciales de almacenamiento, el admin puede cargar imágenes por URL manual;
-la app nunca depende de un CDN externo.
+Las imágenes se guardan en **MinIO**, que corre en tu propio Docker: no hay servicios
+externos ni de pago. Al subirlas se redimensionan a 1200 px y se recomprimen a JPEG, así
+que pesan decenas de KB. El código usa el protocolo S3 estándar: para otro proveedor
+compatible basta cambiar las variables `STORAGE_*`. Si `STORAGE_ENDPOINT` está vacío, el
+admin puede cargar imágenes por URL manual.
 
 ## Arranque local
 
@@ -130,7 +136,7 @@ Variables opcionales (`.env.local` en `frontend/`):
 | `VITE_WS_URL` | URL `ws(s)://` del chat si no se usa el proxy |
 
 Rutas principales: `/` (inicio), `/catalogo`, `/catalogo/:id`, `/tienda`, `/carrito`,
-`/pedidos`, `/entrar`, `/registro`, `/coleccion`, `/trueques`,
+`/pedidos`, `/cuenta`, `/entrar`, `/registro`, `/coleccion`, `/trueques`,
 `/trueques/nuevo?publicacion=<id>`, `/trueques/:id` y `/admin` (solo ADMIN). El chat del
 trueque se abre por STOMP contra `/ws`.
 
@@ -142,9 +148,16 @@ con `loading="lazy"`, se redimensionan a 1200 px y se recomprimen a JPEG al subi
 
 ### Autenticación
 
-- `POST /api/auth/register` — público
-- `POST /api/auth/login` — público
+- `POST /api/auth/register` — público; devuelve `accessToken` + `refreshToken`
+- `POST /api/auth/login` — público; ídem
+- `POST /api/auth/refresh` — público; `{"refreshToken":"…"}`. Rota el token (un solo uso) y devuelve un par nuevo
+- `POST /api/auth/logout` — público; `{"refreshToken":"…"}`. Revoca ese refresh (idempotente)
 - `GET /api/auth/me` — requiere token
+- `PATCH /api/auth/me/password` — `{"currentPassword":"…","newPassword":"…"}`; revoca todas las sesiones
+- `GET /api/auth/users` — ADMIN
+
+El access token dura 15 minutos; el front lo renueva solo con el refresh token cuando
+recibe un `401`.
 
 ### Catálogo y publicaciones
 
@@ -169,7 +182,7 @@ con `loading="lazy"`, se redimensionan a 1200 px y se recomprimen a JPEG al subi
 - `PATCH /api/cart/items/{id}` — actualizar cantidad
 - `DELETE /api/cart/items/{id}` — quitar
 - `POST /api/orders/checkout` — `{"direccionEnvio":"…","metodoPago":"QR_BOLIVIA|TRANSFERENCIA|CONTRAENTREGA","notas":"…"}`; la dirección es obligatoria. Acepta `Idempotency-Key` (UUID): repetir la clave devuelve la misma orden con `200` en vez de crear otra (la primera responde `201`).
-- `GET /api/orders/me` — historial propio
+- `GET /api/orders/me?page=0&size=10` — historial propio, paginado, de más nuevo a más viejo
 - `PATCH /api/orders/{id}/cancel` — el cliente cancela su pedido `PENDIENTE`
 - `GET /api/orders/admin?page=0&size=20` / `PATCH /api/orders/{id}/status` — ADMIN; el listado
   devuelve una página (`content`, `totalElements`, `totalPages`), de más nuevo a más viejo
@@ -221,11 +234,17 @@ sobrevive a reconexiones.
 
 | Servicio | Tests |
 |---|---:|
-| `auth-service` | 6 |
-| `catalogo-service` | 19 |
-| `trade-service` | 11 |
+| `auth-service` | 13 |
+| `catalogo-service` | 27 (6 de integración) |
+| `trade-service` | 14 (3 de integración) |
 | `chat-service` | 3 |
 | `api-gateway` | 11 |
+
+Los tests de integración (`integracion/*IntegrationTests`) levantan PostgreSQL 16 con
+**Testcontainers** y crean el esquema con las mismas migraciones Flyway de `auth-service`,
+así que validan las entidades contra la base real, los bloqueos `SELECT … FOR UPDATE`
+(dos compradores por la última unidad, dos trueques por la misma carta) y la idempotencia
+del checkout. Necesitan **Docker Desktop** prendido; sin Docker se saltan solos.
 
 ## Límites y protección
 
@@ -240,7 +259,8 @@ veces. Dos peticiones simultáneas con la misma clave devuelven la misma orden.
 
 ## Paginación y vencimiento
 
-Los listados que crecen (`/api/trades`, `/api/trades/admin`, `/api/orders/admin`) devuelven
+Los listados que crecen (`/api/trades`, `/api/trades/admin`, `/api/orders/admin`,
+`/api/orders/me`) devuelven
 una página de Spring (`content`, `totalElements`, `totalPages`, `number`, `size`) con
 `page` desde 0 y `size` entre 1 y 100. Los trueques se paginan primero por ids y luego se
 carga el detalle: paginar con `EntityGraph` sobre `items` haría que Hibernate traiga todo
@@ -280,7 +300,7 @@ docker compose --env-file .env.local --profile seed run --rm seed   # datos demo
 - Frontend: `http://localhost:3000`
 - Gateway: `http://localhost:8080`
 - PostgreSQL: `localhost:5433` (para no chocar con el PostgreSQL local)
-- MinIO: `http://localhost:9000` (consola en `http://localhost:9001`, usuario/clave de `R2_ACCESS_KEY`/`R2_SECRET_KEY`)
+- MinIO: `http://localhost:9000` (consola en `http://localhost:9001`, usuario/clave de `STORAGE_ACCESS_KEY`/`STORAGE_SECRET_KEY`, por defecto `minioadmin`)
 - El servicio `seed` no corre con `up`; hay que invocarlo explícitamente.
 
 ## Estado del proyecto
@@ -293,3 +313,7 @@ docker compose --env-file .env.local --profile seed run --rm seed   # datos demo
 - [x] Datos de ejemplo (juegos, cartas y usuarios de demostración)
 - [x] Docker Compose (PostgreSQL, MinIO, servicios, frontend)
 - [x] Publicación en GitHub
+- [x] Sesiones con refresh token (rotación y revocación) y cambio de contraseña
+- [x] Imágenes solo en MinIO propio (sin Cloudflare)
+- [x] Historial de pedidos paginado
+- [x] Tests de integración con PostgreSQL real (Testcontainers)

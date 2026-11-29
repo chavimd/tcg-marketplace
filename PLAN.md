@@ -11,14 +11,14 @@
 - **Reutilizar tablas V3** (Opción A): `ordenes`, `detalle_orden`, `producto_sellado_catalogo`.
 - **Franquicias:** se seedean las comunes (Pokémon, Yu-Gi-Oh!, One Piece, MTG); CRUD admin a futuro.
 - **Dashboard:** reportes día/semana/mes, gráficos pastel + barras/líneas. Librería: **Recharts**.
-- **Cloudflare:** cuenta normal disponible; subida por URL por ahora, upload a R2 opcional cuando haya credenciales.
+- **Imágenes sin servicios de pago:** MinIO propio (compatible S3). Cloudflare R2 se descartó (29/11/2026); el código quedó genérico (`STORAGE_*`).
 
 ## Fase 0 — Estabilización (bugs)
 - [x] Gateway `application.yml`: propiedad `server.error.include-message` (Boot 3.5.15).
 - [x] Frontend `Rol`: `"CLIENTE" | "ADMIN"`.
 - [x] FKs V1 auditadas: CASCADE/RESTRICT correctos; V3 reutilizada (Opción A).
 - [x] `saldo_simulado` se deja en 0.00 y no se usa (sin pago por ahora).
-- [ ] Verificar `npm run typecheck` (pendiente: sin node en este entorno).
+- [x] `npm run typecheck` y `npm run build` verificados (29/11/2026).
 
 ## Fase 1 — Tienda de productos sellados por franquicia
 - [x] Entidad `ProductoSelladoCatalogo` ampliada (V3).
@@ -56,11 +56,12 @@
 - [x] Imágenes servidas por URL; si falta `imagen_url` se muestra la placa grabada.
 - [x] Subida directa desde admin (`POST /api/admin/images`, AWS SDK S3).
 - [x] MinIO en `docker-compose` (`elestio/minio`, API 9000, consola 9001) con volumen `minio_data`.
-- [x] `catalogo-service` crea el bucket y su política de lectura pública en la primera subida (`R2_PUBLIC_READ=true`).
+- [x] `catalogo-service` crea el bucket y su política de lectura pública en la primera subida (`STORAGE_PUBLIC_READ=true`).
 - [x] Validación de tipo/tamaño (solo `image/*`, máx. 5 MB) y optimización a 1200 px + JPEG.
 - [x] `loading="lazy"` y `decoding="async"` en `CardFace`, `Store` y `Cart`.
 - [x] Prueba real: PNG 1600x1000 (152 KB) → JPEG 1200x750 (27 KB), servido con HTTP 200.
-- [ ] Cloudflare R2 descartado: la cuenta no tiene R2 habilitado y el endpoint rechaza TLS.
+- [x] Cloudflare eliminado del código: variables `R2_*` → `STORAGE_*`, sin URL `r2.cloudflarestorage.com` ni `account-id`.
+- [x] `docker-compose` conecta `catalogo-service` a MinIO por defecto (`http://minio:9000`).
 
 ## Fase 5 — Endurecimiento backend
 - [x] Migración V6: `ordenes.idempotency_key` con índice único parcial `(comprador_id, idempotency_key)`.
@@ -99,34 +100,14 @@
 - [x] Tests: catálogo 19, gateway 11, trade 11, typecheck y build del frontend OK.
 - Frontend: `http://localhost:3000` · Gateway: `http://localhost:8080`.
 
-## Fase 1 — Tienda de productos sellados por franquicia
-- Consolidar `producto_sellado_catalogo` (ya existe en V3): `juego_id` FK, nombre, descripción, precio, stock, imagen_url, activo, destacado, idioma.
-- Endpoints `catalogo-service`: listado público filtrable por juego/categoría, detalle, CRUD admin + ajuste de stock.
-- Frontend: página `/tienda`, filtros por franquicia y categoría (booster pack, box, ETB, tin, blister, deck), orden por precio, badge "Agotado", grid tipo unsobremas.
+## Fase 7 — Sesiones, almacenamiento propio y tests de integración
+- [x] Migración V8 `refresh_tokens`: refresh con rotación de un solo uso, revocación en logout y job diario de limpieza.
+- [x] `POST /api/auth/refresh`, `POST /api/auth/logout` y `PATCH /api/auth/me/password` (revoca todas las sesiones).
+- [x] Frontend: renovación automática en 401 y página `/cuenta` con cambio de contraseña.
+- [x] Cloudflare eliminado; imágenes solo en MinIO propio (`STORAGE_*`).
+- [x] `GET /api/orders/me` paginado (10 por página) y paginación en `/pedidos`.
+- [x] Tests de integración con Testcontainers (PostgreSQL real + migraciones Flyway): checkout, idempotencia, carrera por la última unidad, cancelación, paginación de pedidos; trueques aceptados, carrera por la misma carta y vencimiento.
 
-## Fase 2 — Carrito y compras (persistente en DB, ligero)
-- Tablas: `carrito`, `carrito_item`, reutilizar `ordenes`/`detalle_orden`.
-- Endpoints: agregar/quitar, ver carrito, checkout (crea orden, descuenta stock, vacía carrito).
-- Frontend: icono carrito con contador (fetch on mount + on add, debounced), página `/carrito`, checkout, `/ordenes`.
-- Sin saldo: checkout registra la orden sin pago real.
-
-## Fase 3 — Cloudflare para imágenes
-- Campo `imagen_url` ya existe; soportar URLs de CDN.
-- Endpoint admin opcional de subida a R2 (S3-compatible) si env vars presentes; si no, pegar URL.
-- Frontend: lazy loading de imágenes, tamaños consistentes.
-
-## Fase 4 — Panel admin con dashboards
-- Rutas protegidas por `ADMIN`.
-- Endpoints de métricas: ventas totales/por período, trueques por estado, usuarios nuevos (día/semana/mes), top productos.
-- Frontend: dashboard con Recharts (pastel + barras/líneas), tabla de gestión de productos.
-
-## Fase 5 — QA y verificación
-- Tests unitarios (Mockito) de nuevos servicios.
-- `npm run typecheck` + `npm run build`.
-- Docker build + smoke test con seed.
-
-## Preguntas abiertas restantes
-1. ¿Tenés credenciales de Cloudflare R2 (bucket + API token) o empezamos solo con URLs?
-2. ¿El dashboard necesita exportar reportes (CSV/PDF) o solo visualización?
-3. ¿Paginación: cuántos productos por página (ej. 24)?
-4. ¿Idioma de productos: el filtro por idioma (ES/EN/JP/KR) como en la tienda de referencia?
+## Pendiente
+- [ ] Elegir hosting para producción (define si MinIO va en el mismo servidor u otro proveedor S3).
+- [ ] Hacer que los servicios no arranquen sin `JWT_SECRET` fuera de desarrollo.

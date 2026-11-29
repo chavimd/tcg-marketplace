@@ -1,6 +1,7 @@
 package com.tcg.catalogservice.service;
 
 import com.tcg.catalogservice.dto.CheckoutRequest;
+import com.tcg.catalogservice.dto.OrdenResponse;
 import com.tcg.catalogservice.model.Carrito;
 import com.tcg.catalogservice.model.CarritoItem;
 import com.tcg.catalogservice.model.DetalleOrden;
@@ -14,6 +15,9 @@ import com.tcg.catalogservice.repository.OrdenRepository;
 import com.tcg.catalogservice.repository.ProductoSelladoRepository;
 import com.tcg.catalogservice.repository.UsuarioRefRepository;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -251,5 +255,31 @@ class TiendaServiceTests {
         service.checkout(7L, new CheckoutRequest("QR_BOLIVIA", "Calle 1", null), "   ");
 
         verify(ordenRepository).saveAndFlush(argThat(orden -> orden.getIdempotencyKey() == null));
+    }
+
+    @Test
+    void misPedidosSeConsultanPaginadosPorComprador() {
+        Orden orden = new Orden(null, new BigDecimal("120.00"));
+        when(usuarioRepository.findById(7L)).thenReturn(Optional.of(mock(UsuarioRef.class)));
+        when(ordenRepository.findByCompradorPaged(7L, PageRequest.of(1, 10)))
+                .thenReturn(new PageImpl<>(List.of(orden), PageRequest.of(1, 10), 11));
+        when(detalleOrdenRepository.findAllByOrden(orden)).thenReturn(List.of());
+
+        Page<OrdenResponse> pagina = service.myOrders(7L, 1, 10);
+
+        assertEquals(1, pagina.getContent().size());
+        assertEquals(11, pagina.getTotalElements());
+        assertEquals(2, pagina.getTotalPages());
+    }
+
+    @Test
+    void misPedidosDeUnUsuarioInexistenteDan404() {
+        when(usuarioRepository.findById(99L)).thenReturn(Optional.empty());
+
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> service.myOrders(99L, 0, 10));
+
+        assertEquals(HttpStatus.NOT_FOUND, error.getStatusCode());
+        verifyNoInteractions(ordenRepository);
     }
 }

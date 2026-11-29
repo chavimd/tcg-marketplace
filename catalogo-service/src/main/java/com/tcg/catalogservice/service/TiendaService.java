@@ -335,11 +335,10 @@ public class TiendaService {
     }
 
     @Transactional(readOnly = true)
-    public List<OrdenResponse> myOrders(Long userId) {
-        UsuarioRef usuario = findUser(userId);
-        return ordenRepository.findAllByCompradorOrderByCreatedAtDesc(usuario).stream()
-                .map(o -> toOrdenResponse(o, detalleOrdenRepository.findAllByOrden(o)))
-                .toList();
+    public Page<OrdenResponse> myOrders(Long userId, int page, int size) {
+        findUser(userId);
+        return ordenRepository.findByCompradorPaged(userId, PageRequest.of(page, size))
+                .map(o -> toOrdenResponse(o, detalleOrdenRepository.findAllByOrden(o)));
     }
 
     @Transactional(readOnly = true)

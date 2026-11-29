@@ -32,41 +32,42 @@ import java.util.Locale;
 import java.util.UUID;
 
 @Service
+/**
+ * Sube imágenes a un almacenamiento compatible S3. En desarrollo y en Docker es MinIO
+ * (sin servicios externos); cualquier otro proveedor S3 sirve cambiando las variables
+ * STORAGE_*. Si no está configurado, el admin carga la imagen por URL.
+ */
 public class ImageStorageService {
 
     private static final long MAX_BYTES = 5L * 1024 * 1024;
     private static final int MAX_DIMENSION = 1200;
     private static final float JPEG_QUALITY = 0.85f;
 
-    @Value("${app.storage.r2.endpoint:}")
+    @Value("${app.storage.s3.endpoint:}")
     private String endpoint;
 
-    @Value("${app.storage.r2.account-id:}")
-    private String accountId;
-
-    @Value("${app.storage.r2.bucket:}")
+    @Value("${app.storage.s3.bucket:}")
     private String bucket;
 
-    @Value("${app.storage.r2.access-key:}")
+    @Value("${app.storage.s3.access-key:}")
     private String accessKey;
 
-    @Value("${app.storage.r2.secret-key:}")
+    @Value("${app.storage.s3.secret-key:}")
     private String secretKey;
 
-    @Value("${app.storage.r2.public-base-url:}")
+    @Value("${app.storage.s3.public-base-url:}")
     private String publicBaseUrl;
 
-    @Value("${app.storage.r2.region:auto}")
+    @Value("${app.storage.s3.region:us-east-1}")
     private String region;
 
-    @Value("${app.storage.r2.public-read:false}")
+    @Value("${app.storage.s3.public-read:false}")
     private boolean publicRead;
 
     private volatile boolean bucketReady;
 
     public boolean isEnabled() {
-        boolean hasEndpoint = !endpoint.isBlank() || !accountId.isBlank();
-        return hasEndpoint && !bucket.isBlank()
+        return !endpoint.isBlank() && !bucket.isBlank()
                 && !accessKey.isBlank() && !secretKey.isBlank();
     }
 
@@ -99,15 +100,12 @@ public class ImageStorageService {
     }
 
     private S3Client client() {
-        String resolvedEndpoint = endpoint.isBlank()
-                ? "https://" + accountId + ".r2.cloudflarestorage.com"
-                : endpoint.replaceAll("/$", "");
         return S3Client.builder()
-                .endpointOverride(java.net.URI.create(resolvedEndpoint))
+                .endpointOverride(java.net.URI.create(endpoint.replaceAll("/$", "")))
                 .credentialsProvider(StaticCredentialsProvider.create(
                         AwsBasicCredentials.create(accessKey, secretKey)))
                 .region(Region.of(region))
-                // MinIO y R2 funcionan con bucket en el path; evita depender de DNS por bucket.
+                // MinIO trabaja con el bucket en el path; evita depender de DNS por bucket.
                 .forcePathStyle(true)
                 .build();
     }
@@ -160,10 +158,7 @@ public class ImageStorageService {
         if (!publicBaseUrl.isBlank()) {
             return publicBaseUrl.replaceAll("/$", "") + "/" + key;
         }
-        String base = endpoint.isBlank()
-                ? "https://" + accountId + ".r2.cloudflarestorage.com"
-                : endpoint.replaceAll("/$", "");
-        return base + "/" + bucket + "/" + key;
+        return endpoint.replaceAll("/$", "") + "/" + bucket + "/" + key;
     }
 
     void validar(MultipartFile file) {

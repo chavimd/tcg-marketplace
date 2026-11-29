@@ -244,7 +244,10 @@ export function Admin() {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
         body: form,
       });
-      if (!response.ok) throw new Error("No se pudo subir");
+      if (!response.ok) {
+        const data = (await response.json().catch(() => null)) as { detail?: string; message?: string } | null;
+        throw new ApiError(response.status, data?.detail ?? data?.message ?? "No se pudo subir la imagen.");
+      }
       const res = (await response.json()) as { url: string };
       const input = document.getElementById("prod-imagen") as HTMLInputElement | null;
       if (input) input.value = res.url;
@@ -252,7 +255,7 @@ export function Admin() {
     } catch (cause) {
       setProductoFeedback({
         kind: "error",
-        text: cause instanceof ApiError ? cause.message : "No se pudo subir la imagen (¿R2 configurado?).",
+        text: cause instanceof ApiError ? cause.message : "No se pudo subir la imagen.",
       });
     } finally {
       setUploadingImage(false);
@@ -771,7 +774,7 @@ export function Admin() {
           <input id="prod-imagen" name="imagenUrl" className="field" type="url" />
         </div>
         <div>
-          <label className="label" htmlFor="prod-file">O subir a Cloudflare R2</label>
+          <label className="label" htmlFor="prod-file">O subir una imagen</label>
           <input id="prod-file" type="file" accept="image/*" className="field"
             onChange={subirImagen} disabled={uploadingImage} />
           {uploadingImage ? <p className="hint mt-1">Subiendo…</p> : null}

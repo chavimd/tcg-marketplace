@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Empty, ErrorNote, Loading, StatusBadge } from "../components/ui";
+import { Empty, ErrorNote, Loading, Pagination, StatusBadge } from "../components/ui";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { formatBs, formatDateTime, metodoPagoLabel } from "../lib/format";
-import type { OrdenResponse } from "../lib/types";
+import type { OrdenResponse, Page } from "../lib/types";
 
 const PASOS = ["PENDIENTE", "PAGADA", "ENVIADA"] as const;
+const TAMANO_PAGINA = 10;
 
 function pasoActual(estado: string): number {
   const index = PASOS.indexOf(estado as (typeof PASOS)[number]);
@@ -15,17 +16,24 @@ function pasoActual(estado: string): number {
 
 export function Orders() {
   const { user } = useAuth();
-  const [orders, setOrders] = useState<OrdenResponse[] | null>(null);
+  const [data, setData] = useState<Page<OrdenResponse> | null>(null);
+  const [page, setPage] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState<number | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
+  const orders = data?.content ?? null;
+  const total = data?.totalElements ?? 0;
+
   async function load() {
     setLoading(true);
     setError(null);
     try {
-      setOrders(await api<OrdenResponse[]>("/api/orders/me"));
+      const resultado = await api<Page<OrdenResponse>>(
+        `/api/orders/me?page=${page}&size=${TAMANO_PAGINA}`,
+      );
+      setData(resultado);
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudieron cargar tus pedidos.");
     } finally {
@@ -36,7 +44,7 @@ export function Orders() {
   useEffect(() => {
     if (user) load();
     else setLoading(false);
-  }, [user]);
+  }, [user, page]);
 
   async function cancelar(id: number) {
     setCancelling(id);
@@ -63,7 +71,7 @@ export function Orders() {
             </p>
           </div>
           <p className="tabnum text-sm text-paper/60">
-            {loading ? "Contando…" : `${orders?.length ?? 0} ${orders?.length === 1 ? "pedido" : "pedidos"}`}
+            {loading ? "Contando…" : `${total} ${total === 1 ? "pedido" : "pedidos"}`}
           </p>
         </div>
       </section>
@@ -167,6 +175,7 @@ export function Orders() {
                   </article>
                 );
               })}
+              <Pagination page={page} totalPages={data?.totalPages ?? 1} onChange={setPage} />
             </div>
           )
         ) : null}

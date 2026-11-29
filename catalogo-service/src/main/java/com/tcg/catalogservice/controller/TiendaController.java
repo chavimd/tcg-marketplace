@@ -27,7 +27,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.List;
 
 @RestController
 @RequestMapping("/api")
@@ -83,8 +82,12 @@ public class TiendaController {
     }
 
     @GetMapping("/orders/me")
-    public List<OrdenResponse> myOrders(Authentication authentication) {
-        return tiendaService.myOrders(requireUserId(authentication));
+    public Page<OrdenResponse> myOrders(
+            Authentication authentication,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        validarPagina(page, size);
+        return tiendaService.myOrders(requireUserId(authentication), page, size);
     }
 
     @GetMapping("/orders/admin")
@@ -92,10 +95,7 @@ public class TiendaController {
     public Page<OrdenResponse> allOrders(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        if (page < 0 || size < 1 || size > 100) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "La página debe ser >= 0 y el tamaño debe estar entre 1 y 100");
-        }
+        validarPagina(page, size);
         return tiendaService.allOrders(page, size);
     }
 
@@ -115,6 +115,13 @@ public class TiendaController {
     @PreAuthorize("hasRole('ADMIN')")
     public java.util.Map<String, Object> metrics(@RequestParam(defaultValue = "month") String period) {
         return tiendaService.getMetrics(period);
+    }
+
+    private static void validarPagina(int page, int size) {
+        if (page < 0 || size < 1 || size > 100) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "La página debe ser >= 0 y el tamaño debe estar entre 1 y 100");
+        }
     }
 
     private Long requireUserId(Authentication authentication) {

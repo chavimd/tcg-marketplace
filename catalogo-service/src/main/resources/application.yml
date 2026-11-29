@@ -37,13 +37,14 @@ app:
   jwt:
     secret: ${JWT_SECRET:tcg-local-development-secret-change-me}
   storage:
-    r2:
-      # Si endpoint está vacío se usa https://<account-id>.r2.cloudflarestorage.com.
-      endpoint: ${R2_ENDPOINT:}
-      account-id: ${R2_ACCOUNT_ID:}
-      bucket: ${R2_BUCKET:}
-      access-key: ${R2_ACCESS_KEY:}
-      secret-key: ${R2_SECRET_KEY:}
-      region: ${R2_REGION:auto}
-      public-read: ${R2_PUBLIC_READ:false}
-      public-base-url: ${R2_PUBLIC_BASE_URL:}
+    # Almacenamiento compatible S3. En local y en Docker es MinIO (http://localhost:9000).
+    # Si STORAGE_ENDPOINT o las credenciales están vacías, la subida queda desactivada
+    # y el admin carga imágenes por URL.
+    s3:
+      endpoint: ${STORAGE_ENDPOINT:}
+      bucket: ${STORAGE_BUCKET:}
+      access-key: ${STORAGE_ACCESS_KEY:}
+      secret-key: ${STORAGE_SECRET_KEY:}
+      region: ${STORAGE_REGION:us-east-1}
+      public-read: ${STORAGE_PUBLIC_READ:false}
+      public-base-url: ${STORAGE_PUBLIC_BASE_URL:}

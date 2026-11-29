@@ -17,10 +17,11 @@ comentarios y UI están en español; respetá los nombres de dominio existentes.
 - `frontend/`: React 19 + Vite + TypeScript + Tailwind v4. Vite (5173) hace proxy de
   `/api` y `/ws` a `localhost:8080`. No hay ESLint; el typecheck corre dentro de
   `npm run build`.
-- Imágenes: MinIO en Docker (`elestio/minio`, API 9000, consola 9001) vía AWS SDK S3.
-  `catalogo-service` crea el bucket y su política pública en la primera subida
-  (`R2_PUBLIC_READ=true`). No hace falta Cloudflare: si no hay credenciales, el admin
-  puede cargar la imagen por URL manual.
+- Imágenes: MinIO en Docker (`elestio/minio`, API 9000, consola 9001) vía AWS SDK S3,
+  configurado con `STORAGE_*` (`app.storage.s3.*`). `catalogo-service` crea el bucket y su
+  política pública en la primera subida (`STORAGE_PUBLIC_READ=true`). **No se usa
+  Cloudflare ni ningún servicio de pago**: si no hay `STORAGE_ENDPOINT`, el admin carga la
+  imagen por URL. Para otro proveedor S3 basta cambiar las variables, no el código.
 
 ## Comandos
 
@@ -36,9 +37,14 @@ npm run typecheck   # tsc --noEmit
 npm run build       # typecheck + build de producción
 ```
 
-- No hay comando raíz para correr todo. Tests: auth 6, catálogo 19, trade 11, chat 3, gateway 11.
-- Los tests **no requieren PostgreSQL**: auth/chat usan H2 (`src/test/resources/application.yml`);
-  catálogo/trade/gateway son tests unitarios con Mockito.
+- No hay comando raíz para correr todo. Tests: auth 13, catálogo 27, trade 14, chat 3, gateway 11.
+- Los tests unitarios **no requieren PostgreSQL**: auth/chat usan H2
+  (`src/test/resources/application.yml`); catálogo/trade/gateway usan Mockito.
+- Los tests de integración (`*/integracion/*IntegrationTests`, en catálogo y trade) levantan
+  PostgreSQL 16 con **Testcontainers** y aplican las migraciones de
+  `auth-service/src/main/resources/db/migration` con `ddl-auto: validate`. Necesitan Docker
+  Desktop prendido; sin Docker se saltan solos (`disabledWithoutDocker`). Corré `mvnw` desde
+  la carpeta del módulo: la ruta a las migraciones es relativa (`../auth-service/...`).
 - `.env.local` **no se carga solo**: Spring Boot no lee ese archivo. Hay que exportar las
   variables a mano (snippet en el README) o usar `docker compose --env-file .env.local`.
 
@@ -68,12 +74,20 @@ npm run build       # typecheck + build de producción
   ofrecer y solicitar la misma `carta.id`.
 - Las propuestas `PENDIENTE` vencen: `PropuestaExpirationJob` las pasa a `EXPIRADA` cada
   hora (`TRADES_EXPIRACION_DIAS`, 14 por defecto). No toca stock; una pendiente no reserva.
-- Los listados grandes (`/api/trades`, `/api/trades/admin`, `/api/orders/admin`) devuelven
+- Los listados grandes (`/api/trades`, `/api/trades/admin`, `/api/orders/admin`, `/api/orders/me`) devuelven
   `Page<>` con `page`/`size`. Los trueques paginan ids y cargan el detalle después: paginar
   con `EntityGraph` sobre `items` obliga a Hibernate a traer todo en memoria.
 - En JPQL con filtros opcionales se usan centinelas (`""`, `-1L`): Hibernate rechaza `null`.
 
 ## Gateway y seguridad
+
+- Sesión: access token JWT de 15 min (`JWT_EXPIRATION_SECONDS`) + refresh token de 7 días
+  (`JWT_REFRESH_EXPIRATION_SECONDS`), con rotación de un solo uso. El refresh se guarda
+  hasheado (SHA-256) en `refresh_tokens` (V8); `logout` y el cambio de contraseña lo revocan.
+  El refresh lleva `typ=refresh` y no tiene `role`: el gateway y los servicios lo rechazan
+  como access token. El front renueva solo en un 401 y comparte un único refresh en curso.
+- Rutas públicas del gateway: `POST /api/auth/{register,login,refresh,logout}`;
+  refresh comparte el límite de login.
 
 - **El orden de rutas importa**: `/api/trades/*/messages` (chat) va antes de
   `/api/trades/**` (trade). Cualquier subruta nueva bajo `/api/trades` necesita su ruta

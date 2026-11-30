@@ -4,8 +4,10 @@ import com.tcg.catalogservice.dto.CartaRequest;
 import com.tcg.catalogservice.dto.CartaResponse;
 import com.tcg.catalogservice.dto.JuegoResponse;
 import com.tcg.catalogservice.dto.JuegoRequest;
+import com.tcg.catalogservice.dto.PrecioPublicacionRequest;
 import com.tcg.catalogservice.dto.PublicacionGrantRequest;
 import com.tcg.catalogservice.dto.PublicacionResponse;
+import com.tcg.catalogservice.dto.PublicarCartaRequest;
 import com.tcg.catalogservice.model.CartaCatalogo;
 import com.tcg.catalogservice.model.EstadoPublicacion;
 import com.tcg.catalogservice.model.JuegoTcg;
@@ -156,6 +158,54 @@ public class CatalogoService {
             }
         }
         return PublicacionResponse.from(publicacionRepository.save(publicacion));
+    }
+
+    /**
+     * Un usuario publica una carta que tiene para cambiar. El precio es opcional: sin precio
+     * la carta solo se cambia por otras cartas; con precio, el dueño también acepta dinero.
+     * Si ya la tenía publicada se suman las unidades (y se reactiva si estaba oculta).
+     */
+    @Transactional
+    public PublicacionResponse publishMyCard(Long usuarioId, PublicarCartaRequest request) {
+        UsuarioRef usuario = usuarioRepository.findById(usuarioId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Usuario no encontrado"));
+        CartaCatalogo carta = findCard(request.cardId());
+        int cantidad = request.quantity() == null ? 1 : request.quantity();
+        String estado = blankAsNull(request.estadoConservacion());
+
+        Publicacion publicacion = publicacionRepository
+                .findByUsuario_IdAndCarta_IdAndTipoItem(usuario.getId(), carta.getId(), TipoItem.CARTA)
+                .orElse(null);
+        if (publicacion == null) {
+            publicacion = new Publicacion(usuario, carta, request.precioUnitario(), cantidad, estado);
+        } else {
+            if (estado != null && !estado.equalsIgnoreCase(publicacion.getEstadoConservacion())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Ya tienes esta carta publicada como \"" + publicacion.getEstadoConservacion()
+                                + "\". Publícala con ese mismo estado para sumar unidades.");
+            }
+            try {
+                publicacion.setStock(Math.addExact(publicacion.getStock(), cantidad));
+            } catch (ArithmeticException exception) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cantidad demasiado grande");
+            }
+            if (request.precioUnitario() != null) {
+                publicacion.setPrecioUnitario(request.precioUnitario());
+            }
+            if (publicacion.getEstadoPublicacion() == EstadoPublicacion.OCULTA) {
+                publicacion.setEstadoPublicacion(EstadoPublicacion.DISPONIBLE);
+            }
+        }
+        return PublicacionResponse.from(publicacionRepository.save(publicacion));
+    }
+
+    /** Pone, cambia o quita (null) el precio de una publicación del usuario. */
+    @Transactional
+    public PublicacionResponse updatePrice(Long usuarioId, Long publicacionId, PrecioPublicacionRequest request) {
+        Publicacion publicacion = publicacionRepository.findByIdAndUsuario_Id(publicacionId, usuarioId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Publicación no encontrada"));
+        publicacion.setPrecioUnitario(request.precioUnitario());
+        return PublicacionResponse.from(publicacion);
     }
 
     @Transactional

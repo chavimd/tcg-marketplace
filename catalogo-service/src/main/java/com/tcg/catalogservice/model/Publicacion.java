@@ -43,7 +43,8 @@ public class Publicacion {
     @Column(name = "estado_conservacion", length = 30)
     private String estadoConservacion = "Mint";
 
-    @Column(name = "precio_unitario", nullable = false, precision = 12, scale = 2)
+    /** Opcional: null significa que la carta solo se cambia por otras cartas. */
+    @Column(name = "precio_unitario", precision = 12, scale = 2)
     private BigDecimal precioUnitario;
 
     @Column(nullable = false)

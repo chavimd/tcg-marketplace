@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { formatBs } from "../lib/format";
+import { formatPrecio } from "../lib/format";
 import type { Publicacion } from "../lib/types";
 import { CardFace, type CardSubject } from "./CardFace";
 
@@ -39,8 +39,8 @@ export function PublicationCard({ publicacion }: { publicacion: Publicacion }) {
         <span className="tabnum shrink-0 font-semibold">{publicacion.stock} ud.</span>
       </div>
       <div className="mt-1 flex items-baseline justify-between gap-3 text-[0.8125rem] text-muted">
-        <span>Valor ref.</span>
-        <span className="tabnum shrink-0">{formatBs(publicacion.precioUnitario)}</span>
+        <span>{publicacion.precioUnitario == null ? "Acepta" : "Valor ref."}</span>
+        <span className="tabnum shrink-0">{formatPrecio(publicacion.precioUnitario)}</span>
       </div>
     </article>
   );

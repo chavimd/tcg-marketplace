@@ -30,7 +30,8 @@ export interface Publicacion {
   tipoItem: string;
   carta: Carta | null;
   estadoConservacion: string | null;
-  precioUnitario: number;
+  /** null = solo trueque (el dueño no puso precio). */
+  precioUnitario: number | null;
   stock: number;
   estadoPublicacion: EstadoPublicacion;
   createdAt: string;
@@ -137,7 +138,7 @@ export interface ItemTrade {
   rareza: string | null;
   imagenUrl: string | null;
   juego: string | null;
-  precioUnitario: number;
+  precioUnitario: number | null;
   estadoConservacion: string | null;
   usuarioId: number;
   username: string;

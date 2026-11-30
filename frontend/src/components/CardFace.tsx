@@ -55,11 +55,13 @@ export function CardFace({ card, className = "", showSet = true, variant = "full
       <div className="card-face__frame">
         {hasImage ? (
           <>
-            <img className="card-face__image" src={card.imagenUrl ?? ""} alt="" loading="lazy" decoding="async" />
-            <div className="card-face__caption">
-              <p className="card-face__name">{card.nombre}</p>
-              {showSet && card.setNombre ? <p className="card-face__set">{card.setNombre}</p> : null}
-            </div>
+            <img
+              className="card-face__image"
+              src={card.imagenUrl ?? ""}
+              alt={`${card.nombre}${card.setNombre ? ` — ${card.setNombre}` : ""}`}
+              loading="lazy"
+              decoding="async"
+            />
           </>
         ) : (
           <>

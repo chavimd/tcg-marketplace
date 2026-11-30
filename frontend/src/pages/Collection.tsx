@@ -1,17 +1,81 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { CardFace } from "../components/CardFace";
+import { PublishCardModal } from "../components/PublishCardModal";
 import { publicationSubject } from "../components/PublicationCard";
 import { Empty, ErrorNote, Loading, StatusBadge } from "../components/ui";
 import { api, ApiError } from "../lib/api";
-import { formatBs } from "../lib/format";
+import { formatPrecio, parsePrecio } from "../lib/format";
 import type { Publicacion } from "../lib/types";
 import { useResource } from "../lib/useResource";
+
+function PriceEditor({ item, onSaved }: { item: Publicacion; onSaved: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const [valor, setValor] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function guardar(raw: string) {
+    const precio = parsePrecio(raw);
+    if (precio === "invalido") return setError("Precio mayor a 0, o vacío para solo trueque.");
+    setSaving(true);
+    setError(null);
+    try {
+      await api(`/api/inventory/${item.id}/price`, {
+        method: "PATCH",
+        body: { precioUnitario: precio },
+      });
+      setEditing(false);
+      onSaved();
+    } catch (cause) {
+      setError(cause instanceof ApiError ? cause.message : "No se pudo guardar el precio.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (!editing) {
+    return (
+      <button
+        type="button"
+        className="mt-2 text-[0.8125rem] underline underline-offset-2"
+        onClick={() => {
+          setValor(item.precioUnitario == null ? "" : String(item.precioUnitario));
+          setEditing(true);
+        }}
+      >
+        {item.precioUnitario == null ? "Poner precio" : "Cambiar precio"}
+      </button>
+    );
+  }
+  return (
+    <div className="mt-2">
+      <input
+        type="text"
+        inputMode="decimal"
+        aria-label="Precio en Bs"
+        value={valor}
+        placeholder="Vacío = solo trueque"
+        onChange={(event) => setValor(event.target.value)}
+      />
+      <div className="mt-1 flex gap-2">
+        <button type="button" className="btn btn-ink btn-sm" disabled={saving} onClick={() => guardar(valor)}>
+          Guardar
+        </button>
+        <button type="button" className="btn btn-outline btn-sm" disabled={saving} onClick={() => setEditing(false)}>
+          Cancelar
+        </button>
+      </div>
+      {error ? <p className="form-error mt-1">{error}</p> : null}
+    </div>
+  );
+}
 
 export function Collection() {
   const { data, loading, error, reload } = useResource<Publicacion[]>("/api/inventory/me");
   const [updating, setUpdating] = useState<number | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [publishing, setPublishing] = useState(false);
 
   const items = data ?? [];
   const unidades = items.reduce((total, item) => total + item.stock, 0);
@@ -41,14 +105,25 @@ export function Collection() {
         <div>
           <h1 className="text-[clamp(2.2rem,5vw,3.4rem)]">Mi colección</h1>
           <p className="mt-2 max-w-lg text-sm text-muted">
-            Lo que tienes disponible para cambiar. Oculta una carta para sacarla del catálogo sin
+            Las cartas que tienes publicadas para cambiar. Oculta una para sacarla del catálogo sin
             perderla.
           </p>
         </div>
-        <Link to="/catalogo" className="btn btn-outline">
-          Explorar catálogo
-        </Link>
+        <div className="flex flex-wrap gap-3">
+          <Link to="/catalogo" className="btn btn-outline">
+            Explorar catálogo
+          </Link>
+          <button type="button" className="btn btn-signal" onClick={() => setPublishing(true)}>
+            Publicar carta
+          </button>
+        </div>
       </div>
+
+      <PublishCardModal
+        open={publishing}
+        onClose={() => setPublishing(false)}
+        onPublished={reload}
+      />
 
       <dl className="grid grid-cols-2 gap-x-6 gap-y-4 border-b border-rule py-5 sm:grid-cols-4">
         {[
@@ -80,8 +155,7 @@ export function Collection() {
         items.length === 0 ? (
           <div className="mt-8">
             <Empty title="Tu colección está vacía">
-              Nadie puede proponerte un trueque todavía. Pide a un administrador que asigne cartas a
-              tu cuenta y vuelve a mirar.
+              Pulsa «Publicar carta» y añade la primera que tengas y los demás podrán proponerte un trueque.
             </Empty>
           </div>
         ) : (
@@ -99,9 +173,10 @@ export function Collection() {
                     </span>
                   </div>
                   <div className="mt-1 flex items-center justify-between text-[0.8125rem] text-muted">
-                    <span>Valor ref.</span>
-                    <span className="tabnum">{formatBs(item.precioUnitario)}</span>
+                    <span>{item.precioUnitario == null ? "Acepta" : "Precio"}</span>
+                    <span className="tabnum">{formatPrecio(item.precioUnitario)}</span>
                   </div>
+                  <PriceEditor item={item} onSaved={reload} />
                   <button
                     type="button"
                     className="btn btn-outline btn-sm mt-3 w-full"

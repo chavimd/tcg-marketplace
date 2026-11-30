@@ -13,8 +13,10 @@ import com.tcg.catalogservice.dto.JuegoResponse;
 import com.tcg.catalogservice.dto.JuegoRequest;
 import com.tcg.catalogservice.dto.ProductoRequest;
 import com.tcg.catalogservice.dto.ProductoResponse;
+import com.tcg.catalogservice.dto.PrecioPublicacionRequest;
 import com.tcg.catalogservice.dto.PublicacionGrantRequest;
 import com.tcg.catalogservice.dto.PublicacionResponse;
+import com.tcg.catalogservice.dto.PublicarCartaRequest;
 import com.tcg.catalogservice.service.CatalogoService;
 import com.tcg.catalogservice.service.ImageStorageService;
 import jakarta.validation.Valid;
@@ -261,6 +263,46 @@ public class CatalogoController {
     @GetMapping("/inventory/me")
     public List<PublicacionResponse> myInventory(@Parameter(hidden = true) Authentication authentication) {
         return catalogoService.myPublications(requireUserId(authentication));
+    }
+
+    @Operation(
+            summary = "Publicar una de mis cartas",
+            description = "Cualquier usuario autenticado publica una carta del catálogo que tiene para cambiar. "
+                    + "El precio es opcional: sin precio la carta solo se cambia por otras cartas; con precio, "
+                    + "el dueño también acepta dinero (se acuerda por el chat). Si ya la tenía publicada, suma unidades.",
+            security = @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH),
+            responses = {
+                    @ApiResponse(responseCode = "201", description = "Carta publicada (o unidades sumadas)"),
+                    @ApiResponse(responseCode = "400", description = "Datos inválidos (cantidad, precio o estado)"),
+                    @ApiResponse(responseCode = "401", description = "No autenticado: falta el token o no es válido"),
+                    @ApiResponse(responseCode = "404", description = "La carta no existe en el catálogo"),
+                    @ApiResponse(responseCode = "409", description = "Ya la tiene publicada con otro estado de conservación")
+            })
+    @PostMapping("/inventory/me")
+    @ResponseStatus(HttpStatus.CREATED)
+    public PublicacionResponse publishMyCard(
+            @Parameter(hidden = true) Authentication authentication,
+            @Valid @RequestBody PublicarCartaRequest request) {
+        return catalogoService.publishMyCard(requireUserId(authentication), request);
+    }
+
+    @Operation(
+            summary = "Poner, cambiar o quitar el precio de una publicación mía",
+            description = "Con precioUnitario se fija o cambia el precio; sin él (null) se quita y la carta "
+                    + "queda como solo trueque.",
+            security = @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH),
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "Precio actualizado"),
+                    @ApiResponse(responseCode = "400", description = "Precio inválido"),
+                    @ApiResponse(responseCode = "401", description = "No autenticado: falta el token o no es válido"),
+                    @ApiResponse(responseCode = "404", description = "Publicación no encontrada")
+            })
+    @PatchMapping("/inventory/{id}/price")
+    public PublicacionResponse updatePrice(
+            @Parameter(hidden = true) Authentication authentication,
+            @PathVariable Long id,
+            @Valid @RequestBody PrecioPublicacionRequest request) {
+        return catalogoService.updatePrice(requireUserId(authentication), id, request);
     }
 
     @Operation(

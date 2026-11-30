@@ -21,7 +21,7 @@ function subjectOf(item: ItemTrade) {
 }
 
 function valorTotal(items: ItemTrade[]): number {
-  return items.reduce((total, item) => total + item.precioUnitario * item.cantidad, 0);
+  return items.reduce((total, item) => total + (item.precioUnitario ?? 0) * item.cantidad, 0);
 }
 
 export function TradeDetail() {
@@ -205,7 +205,7 @@ export function TradeDetail() {
                   <div className="shrink-0 text-right">
                     <p className="tabnum text-sm font-semibold">{item.cantidad} ud.</p>
                     <p className="tabnum text-xs text-muted">
-                      {formatBs(item.precioUnitario * item.cantidad)}
+                      {item.precioUnitario == null ? "Solo trueque" : formatBs(item.precioUnitario * item.cantidad)}
                     </p>
                   </div>
                 </li>
@@ -238,7 +238,7 @@ export function TradeDetail() {
                   <div className="shrink-0 text-right">
                     <p className="tabnum text-sm font-semibold">{item.cantidad} ud.</p>
                     <p className="tabnum text-xs text-muted">
-                      {formatBs(item.precioUnitario * item.cantidad)}
+                      {item.precioUnitario == null ? "Solo trueque" : formatBs(item.precioUnitario * item.cantidad)}
                     </p>
                   </div>
                 </li>

@@ -33,6 +33,19 @@ export function formatBs(value: number): string {
   return bsFormatter.format(value);
 }
 
+/** Precio opcional de una publicación: sin precio la carta es solo para trueque. */
+export function formatPrecio(value: number | null | undefined): string {
+  return value == null ? "Solo trueque" : bsFormatter.format(value);
+}
+
+/** Convierte "12,50" o "12.50" en número; vacío = sin precio (solo trueque). */
+export function parsePrecio(raw: string): number | null | "invalido" {
+  const text = raw.trim().replace(",", ".");
+  if (text === "") return null;
+  const value = Number(text);
+  return Number.isFinite(value) && value >= 0.01 ? value : "invalido";
+}
+
 /** Stable slug used to pick a per-game accent in the card face. */
 export function gameSlug(name: string | null | undefined): string {
   if (!name) return "otro";

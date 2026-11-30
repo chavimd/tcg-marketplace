@@ -4,7 +4,7 @@ import { CardFace } from "../components/CardFace";
 import { publicationSubject } from "../components/PublicationCard";
 import { Empty, ErrorNote, Loading } from "../components/ui";
 import { api, ApiError, queryString } from "../lib/api";
-import { formatBs, plural } from "../lib/format";
+import { formatBs, formatPrecio, plural } from "../lib/format";
 import type { Propuesta, Publicacion } from "../lib/types";
 import { useResource } from "../lib/useResource";
 
@@ -39,11 +39,11 @@ export function NewTrade() {
   const ofertaTotal = useMemo(() => {
     return Object.entries(seleccion).reduce((total, [id, cantidad]) => {
       const item = disponibles.find((candidate) => candidate.id === Number(id));
-      return total + (item ? item.precioUnitario * cantidad : 0);
+      return total + (item ? (item.precioUnitario ?? 0) * cantidad : 0);
     }, 0);
   }, [seleccion, disponibles]);
 
-  const pedidoTotal = publicacion.data ? publicacion.data.precioUnitario * cantidadPedida : 0;
+  const pedidoTotal = publicacion.data ? (publicacion.data.precioUnitario ?? 0) * cantidadPedida : 0;
   const seleccionados = Object.keys(seleccion).length;
 
   function alternar(item: Publicacion) {
@@ -189,7 +189,7 @@ export function NewTrade() {
                               {itemSubject.setNombre ?? "Sin set"} · {item.stock} disp.
                             </span>
                             <span className="tabnum block text-xs text-muted">
-                              {formatBs(item.precioUnitario)}
+                              {formatPrecio(item.precioUnitario)}
                             </span>
                           </span>
                         </label>
@@ -231,7 +231,7 @@ export function NewTrade() {
                 {subject.setNombre ?? "Sin set"} · {subject.rareza ?? "Sin rareza"}
               </p>
               <p className="tabnum mt-1 text-sm text-muted">
-                {formatBs(objetivo.precioUnitario)} por unidad
+                {objetivo.precioUnitario == null ? "Solo trueque" : `${formatBs(objetivo.precioUnitario)} por unidad`}
               </p>
 
               <label className="mt-3 flex items-center gap-2 text-sm">
@@ -264,7 +264,7 @@ export function NewTrade() {
             </div>
           </dl>
           <p className="hint mt-2">
-            El valor es solo una referencia para equilibrar el cambio; no se transfiere dinero.
+            El valor es solo una referencia para equilibrar el cambio (las cartas sin precio cuentan 0); aquí no se transfiere dinero.
           </p>
 
           {error ? (

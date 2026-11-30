@@ -1,4 +1,4 @@
-# TCG Marketplace — mercado de intercambios
+# Black Deck TCG (BD) — mercado de intercambios
 
 Marketplace de cartas coleccionables de varias franquicias (Pokémon, Yu-Gi-Oh!, Magic…),
 centrado en **intercambios entre usuarios** (carta por carta, sin precio de venta: el
@@ -319,6 +319,37 @@ docker compose --env-file .env.local --profile seed run --rm seed   # datos demo
 - PostgreSQL: `localhost:5433` (para no chocar con el PostgreSQL local)
 - MinIO: `http://localhost:9000` (consola en `http://localhost:9001`, usuario/clave de `STORAGE_ACCESS_KEY`/`STORAGE_SECRET_KEY`, por defecto `minioadmin`)
 - Los servicios `seed` y `catalogo` no corren con `up`; hay que invocarlos explícitamente.
+
+## Llevar el proyecto a otra PC (demo sin internet)
+
+El repositorio no incluye `.env.local` (claves) ni los datos de la base. Para mostrar la
+app idéntica en otro equipo:
+
+**En tu PC (una vez):**
+
+```powershell
+docker compose --env-file .env.local exec -T db sh -c 'pg_dump -Fc --no-owner -U $POSTGRES_USER -d $POSTGRES_DB -f /tmp/bd.dump'
+New-Item -ItemType Directory -Force respaldo | Out-Null
+docker compose --env-file .env.local cp db:/tmp/bd.dump respaldo/bd.dump
+```
+
+Copia en un USB: la carpeta `respaldo/` (cartas, usuarios y publicaciones; la carpeta
+está en `.gitignore`) y tu `.env.local`.
+
+**En el equipo de destino** (Docker Desktop, Git):
+
+```powershell
+git clone https://github.com/chavimd/tcg-marketplace.git; cd tcg-marketplace
+# copia aquí .env.local y la carpeta respaldo/
+docker compose --env-file .env.local up -d db
+docker compose --env-file .env.local cp respaldo/bd.dump db:/tmp/bd.dump
+docker compose --env-file .env.local exec -T db sh -c 'pg_restore --clean --if-exists --no-owner -U $POSTGRES_USER -d $POSTGRES_DB /tmp/bd.dump'
+docker compose --env-file .env.local up -d --build
+```
+
+Abre `http://localhost:3000`. La primera construcción descarga imágenes base y
+dependencias (necesita internet; hazla antes de la presentación). Las imágenes de
+Yu-Gi-Oh! se cargan desde internet; sin red esas cartas salen sin foto.
 
 ## Estado del proyecto
 

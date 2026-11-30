@@ -30,3 +30,6 @@ _claude/
 
 # Datos descargados del catálogo de cartas (se regeneran con el servicio `catalogo` de docker compose)
 db/catalogo/data/
+
+# Copia de la base para llevar a otra PC
+respaldo/

@@ -15,6 +15,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -25,6 +26,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
  * Trueques contra PostgreSQL real, con el esquema de las migraciones Flyway de
@@ -80,6 +82,32 @@ class TradeIntegrationTests {
         assertEquals(1, stockDeCarta(carol, pikachu));
         assertEquals(1, stockDe(pubCarol));
         assertEquals(2, stockDeCarta(bob, charizard));
+    }
+
+    @Test
+    void unTruequeConCartasSinPrecioSeAceptaYConservaElPrecioVacio() {
+        long bob = usuario("bob");
+        long carol = usuario("carol");
+        long pikachu = carta("Pikachu");
+        long charizard = carta("Charizard");
+        long pubBob = publicacionSinPrecio(bob, pikachu, 1);   // solo trueque
+        long pubCarol = publicacion(carol, charizard, 2);      // con precio
+
+        PropuestaResponse propuesta = tradeService.create(bob, new CreateTradeRequest(
+                "carol",
+                List.of(new ItemTradeRequest(pubBob, 1)),
+                List.of(new ItemTradeRequest(pubCarol, 1))));
+        PropuestaResponse aceptada = tradeService.accept(propuesta.id(), carol);
+
+        assertEquals("ACEPTADA", aceptada.estado());
+        assertEquals(0, stockDe(pubBob));
+        assertEquals(1, stockDe(pubCarol));
+        // Quien recibe la carta sin precio la recibe también sin precio (sigue siendo solo trueque).
+        assertEquals(1, stockDeCarta(carol, pikachu));
+        assertNull(precioDeCarta(carol, pikachu));
+        // La carta con precio conserva su precio al llegar a bob.
+        assertEquals(1, stockDeCarta(bob, charizard));
+        assertEquals(0, new BigDecimal("10.00").compareTo(precioDeCarta(bob, charizard)));
     }
 
     @Test
@@ -152,6 +180,21 @@ class TradeIntegrationTests {
                     (usuario_id, carta_id, tipo_item, precio_unitario, stock, estado_publicacion)
                 VALUES (?, ?, 'CARTA', 10.00, ?, 'DISPONIBLE') RETURNING id
                 """, Long.class, usuarioId, cartaId, stock);
+    }
+
+    private long publicacionSinPrecio(long usuarioId, long cartaId, int stock) {
+        return jdbc.queryForObject("""
+                INSERT INTO publicacion_inventario
+                    (usuario_id, carta_id, tipo_item, precio_unitario, stock, estado_publicacion)
+                VALUES (?, ?, 'CARTA', NULL, ?, 'DISPONIBLE') RETURNING id
+                """, Long.class, usuarioId, cartaId, stock);
+    }
+
+    private BigDecimal precioDeCarta(long usuarioId, long cartaId) {
+        return jdbc.queryForObject("""
+                SELECT precio_unitario FROM publicacion_inventario
+                WHERE usuario_id = ? AND carta_id = ? ORDER BY id LIMIT 1
+                """, BigDecimal.class, usuarioId, cartaId);
     }
 
     private int stockDe(long publicacionId) {

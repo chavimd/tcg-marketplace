@@ -1,33 +1,33 @@
 -- ============================================================================
--- Datos de demostración de Sobrecambio.
+-- Datos de demostración de Black Deck TCG.
 --
 -- Este script NO es una migración Flyway. Es un reset de la base para demo:
--- borra trueques, mensajes, publicaciones, catálogo y los usuarios sembrados,
--- y vuelve a crear un catálogo creíble con cuatro juegos y productos de tienda.
+-- borra trueques, mensajes y publicaciones, y los usuarios sembrados, y vuelve a
+-- crear datos de ejemplo. NO toca el catálogo de cartas: si ya importaste las cartas
+-- reales (servicio `catalogo` de docker compose), se conservan; las cartas de
+-- demostración se añaden o actualizan sin duplicarse.
 --
 --   psql -h localhost -U postgres -d tcg_db -f db/seed.sql
 --
--- Usuarios demo (contraseña: password123):
---   demo  -> ADMIN
---   bob   -> CLIENTE
---   carol -> CLIENTE
---   dana  -> CLIENTE
+-- Usuarios demo:
+--   admin -> ADMIN    (contraseña: admin)
+--   resto -> CLIENTE  (contraseña: password123)
 -- ============================================================================
 
 SET client_encoding = 'UTF8';
 
 BEGIN;
 
-TRUNCATE TABLE mensaje_chat, item_trade, propuesta_trade, publicacion_inventario,
-    cartas_catalogo, juegos_tcg
+-- CASCADE solo alcanza a lo que depende de estas tablas (p. ej. detalle_orden); el catálogo queda intacto.
+TRUNCATE TABLE mensaje_chat, item_trade, propuesta_trade, publicacion_inventario
     RESTART IDENTITY CASCADE;
 
-DELETE FROM usuarios WHERE username IN ('demo', 'bob', 'carol', 'dana');
+DELETE FROM usuarios WHERE username IN ('admin', 'demo', 'bob', 'carol', 'dana');
 
--- Hash BCrypt de "password123". Los cuatro usuarios comparten la misma clave.
+-- Hashes BCrypt: "admin" para admin y "password123" para los clientes.
 INSERT INTO usuarios (username, email, password_hash, rol) VALUES
-    ('demo',  'demo@example.com',
-     '$2a$10$aF5GEsnCLlHVzvsoT9y94uUrYIMcueCX2Y1429sKfbiFXa7RRcBzO', 'ADMIN'),
+    ('admin', 'admin@example.com',
+     '$2a$10$zwTnxftMZBOZgGDe2rXExesdzTn.Dvu11dbMJ7uGAwsE4w1JVSaBW', 'ADMIN'),
     ('bob',   'bob@example.com',
      '$2a$10$aF5GEsnCLlHVzvsoT9y94uUrYIMcueCX2Y1429sKfbiFXa7RRcBzO', 'CLIENTE'),
     ('carol', 'carol@example.com',
@@ -100,6 +100,12 @@ ON CONFLICT (juego_id, numero_set, nombre) DO UPDATE SET
     color = EXCLUDED.color,
     texto_carta = EXCLUDED.texto_carta;
 
+-- Si el catálogo real ya está cargado, las cartas de demostración toman la imagen de su equivalente.
+UPDATE cartas_catalogo d SET imagen_url = i.imagen_url
+FROM cartas_catalogo i
+WHERE d.imagen_url IS NULL AND i.imagen_url IS NOT NULL AND d.juego_id = i.juego_id AND d.id <> i.id
+  AND lower(i.nombre) = lower(d.nombre);
+
 -- Inventario público. Los precios son "valor de referencia" para el trueque.
 INSERT INTO publicacion_inventario
     (usuario_id, carta_id, tipo_item, estado_conservacion, precio_unitario, stock, estado_publicacion)
@@ -121,8 +127,8 @@ FROM (VALUES
     ('dana',  'Wrenn and Six',          '217',     'Modern Horizons',    'Near Mint',      750.00, 1, 'DISPONIBLE'),
     ('dana',  'Mewtwo',                 '10/102',  'Base Set',           'Near Mint',     1000.00, 1, 'DISPONIBLE'),
 
-    ('demo',  'Lightning Bolt',         '161',     'Alpha',              'Near Mint',     3200.00, 4, 'DISPONIBLE'),
-    ('demo',  'Counterspell',           '54',      'Alpha',              'Lightly Played', 1200.00, 6, 'OCULTA')
+    ('admin', 'Lightning Bolt',         '161',     'Alpha',              'Near Mint',     3200.00, 4, 'DISPONIBLE'),
+    ('admin', 'Counterspell',           '54',      'Alpha',              'Lightly Played', 1200.00, 6, 'OCULTA')
 ) AS v(username, nombre, numero_set, set_nombre, estado_conservacion, precio, stock, estado)
 JOIN usuarios u ON u.username = v.username
 JOIN cartas_catalogo c

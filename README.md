@@ -272,13 +272,29 @@ reserva inventario.
 
 ## Datos de demostración
 
-`db/seed.sql` reconstruye un catálogo de tres juegos y un trueque pendiente de ejemplo.
-Es un reset de demo, **no** una migración: borra publicaciones, trueques, mensajes,
-catálogo y los usuarios sembrados (no toca otras cuentas).
+`db/seed.sql` crea usuarios, publicaciones y un trueque pendiente de ejemplo.
+Es un reset de demo, **no** una migración: borra publicaciones, trueques, mensajes y los
+usuarios sembrados (no toca otras cuentas). **No borra el catálogo de cartas**: si ya
+importaste las cartas reales, se conservan.
+
+## Catálogo de cartas reales
+
+El servicio `catalogo` descarga datos abiertos (Pokémon: PokemonTCG/pokemon-tcg-data en GitHub;
+Yu-Gi-Oh!: YGOPRODeck; Magic: Scryfall) y los carga en PostgreSQL. Necesita internet, es
+repetible (no borra nada ni duplica) y guarda lo descargado en `db/catalogo/data/`
+(ignorado por git). Las imágenes se muestran desde el enlace original de cada fuente.
+
+```powershell
+docker compose --env-file .env.local up -d --build
+docker compose --env-file .env.local --profile catalogo run --rm --build catalogo todos
+# o un solo juego: ... catalogo pokemon | yugioh | magic     (--refrescar vuelve a descargar)
+```
+
+Orden recomendado en una instalación nueva: `up`, luego `catalogo`, luego el `seed` de demo.
 
 | Usuario | Contraseña | Rol |
 |---|---|---|
-| `demo` | `password123` | ADMIN |
+| `admin` | `admin` | ADMIN |
 | `bob` | `password123` | CLIENTE |
 | `carol` | `password123` | CLIENTE |
 | `dana` | `password123` | CLIENTE |
@@ -294,6 +310,7 @@ Levanta PostgreSQL 16, MinIO, los cinco servicios, el frontend en nginx y un ser
 
 ```powershell
 docker compose --env-file .env.local up -d --build
+docker compose --env-file .env.local --profile catalogo run --rm --build catalogo todos   # cartas reales
 docker compose --env-file .env.local --profile seed run --rm seed   # datos demo
 ```
 
@@ -301,7 +318,7 @@ docker compose --env-file .env.local --profile seed run --rm seed   # datos demo
 - Gateway: `http://localhost:8080`
 - PostgreSQL: `localhost:5433` (para no chocar con el PostgreSQL local)
 - MinIO: `http://localhost:9000` (consola en `http://localhost:9001`, usuario/clave de `STORAGE_ACCESS_KEY`/`STORAGE_SECRET_KEY`, por defecto `minioadmin`)
-- El servicio `seed` no corre con `up`; hay que invocarlo explícitamente.
+- Los servicios `seed` y `catalogo` no corren con `up`; hay que invocarlos explícitamente.
 
 ## Estado del proyecto
 

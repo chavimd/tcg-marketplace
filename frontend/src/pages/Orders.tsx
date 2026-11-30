@@ -62,15 +62,15 @@ export function Orders() {
 
   return (
     <>
-      <section className="bg-ink text-paper">
+      <section className="bg-night text-bone">
         <div className="shell flex flex-wrap items-end justify-between gap-4 py-9 sm:py-11">
           <div>
             <h1 className="text-[clamp(2.5rem,6vw,4rem)]">Mis pedidos</h1>
-            <p className="mt-2 max-w-lg text-sm leading-relaxed text-paper/60">
+            <p className="mt-2 max-w-lg text-sm leading-relaxed text-bone/60">
               Historial de compras de productos sellados y el estado de cada envío.
             </p>
           </div>
-          <p className="tabnum text-sm text-paper/60">
+          <p className="tabnum text-sm text-bone/60">
             {loading ? "Contando…" : `${total} ${total === 1 ? "pedido" : "pedidos"}`}
           </p>
         </div>
@@ -114,7 +114,7 @@ export function Orders() {
                           <li key={p} className="flex items-center gap-2">
                             <span
                               className={`inline-flex h-5 w-5 items-center justify-center rounded-full border text-[0.6875rem] font-semibold ${
-                                index <= paso ? "border-ink bg-ink text-paper" : "border-rule text-muted"
+                                index <= paso ? "border-ink bg-night text-bone" : "border-rule text-muted"
                               }`}
                               aria-hidden="true"
                             >

@@ -171,6 +171,24 @@ services:
     command: ["psql", "-v", "ON_ERROR_STOP=1", "-f", "/seed/seed.sql"]
     restart: "no"
 
+  # Catálogo de cartas reales (Pokémon, Yu-Gi-Oh! y Magic). No corre con `up`; no borra nada, es repetible:
+  #   docker compose --env-file .env.local --profile catalogo run --rm catalogo [pokemon|yugioh|magic|todos]
+  # Descarga de GitHub, YGOPRODeck y Scryfall (necesita internet) y guarda lo descargado en db/catalogo/data.
+  catalogo:
+    build: ./db/catalogo
+    profiles: ["catalogo"]
+    environment:
+      PGHOST: db
+      PGDATABASE: ${DB_NAME:-tcg_db}
+      PGUSER: ${DB_USERNAME:-postgres}
+      PGPASSWORD: ${DB_PASSWORD:?define DB_PASSWORD en .env.local y usa --env-file .env.local}
+    volumes:
+      - ./db/catalogo/data:/datos
+    depends_on:
+      auth-service:
+        condition: service_healthy
+    restart: "no"
+
 volumes:
   db_data:
   minio_data:

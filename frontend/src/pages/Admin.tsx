@@ -298,7 +298,7 @@ export function Admin() {
   const totalTrades = Object.values(tradeStats).reduce((acc, value) => acc + value, 0);
   const ordenes = orders?.content ?? [];
 
-  const PIE_COLORS = ["#0e1112", "#cf3d2c", "#8a6a3c", "#3c5f7e", "#6b7280"];
+  const PIE_COLORS = ["#efebe4", "#e11d2e", "#c99a4b", "#5b8bb5", "#8a8a92"];
 
   return (
     <section className="shell py-8 sm:py-12">
@@ -382,7 +382,7 @@ export function Admin() {
                         <XAxis dataKey="name" tick={{ fontSize: 11 }} interval={0} height={50} />
                         <YAxis allowDecimals={false} />
                         <Tooltip />
-                        <Bar dataKey="value" fill="#0e1112" name="Unidades" />
+                        <Bar dataKey="value" fill="#e11d2e" name="Unidades" />
                       </BarChart>
                     </ResponsiveContainer>
                   )}

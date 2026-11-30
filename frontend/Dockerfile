@@ -1,4 +1,4 @@
-# SPA de Sobrecambio: build con Vite y servir con nginx.
+# SPA de Black Deck TCG: build con Vite y servir con nginx.
 FROM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./

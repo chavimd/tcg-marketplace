@@ -24,7 +24,7 @@ public class OpenApiConfig {
         return new OpenAPI()
                 .servers(List.of(new Server().url("/").description("Mismo origen que esta pagina (directo o via gateway)")))
                 .info(new Info()
-                        .title("Sobrecambio - trade-service")
+                        .title("Black Deck TCG - trade-service")
                         .version("v1")
                         .description("Propuestas de trueque de cartas entre usuarios: crear, aceptar, rechazar y cancelar."))
                 .components(new Components().addSecuritySchemes(BEARER_AUTH,

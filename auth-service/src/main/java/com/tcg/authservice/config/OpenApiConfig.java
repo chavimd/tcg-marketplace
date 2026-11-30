@@ -24,7 +24,7 @@ public class OpenApiConfig {
         return new OpenAPI()
                 .servers(List.of(new Server().url("/").description("Mismo origen que esta pagina (directo o via gateway)")))
                 .info(new Info()
-                        .title("Sobrecambio - auth-service")
+                        .title("Black Deck TCG - auth-service")
                         .version("v1")
                         .description("Registro, inicio de sesión y renovación de tokens JWT del marketplace de trueques de cartas TCG."))
                 .components(new Components().addSecuritySchemes(BEARER_AUTH,

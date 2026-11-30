@@ -16,6 +16,10 @@ public interface CartaCatalogoRepository extends JpaRepository<CartaCatalogo, Lo
             where (:game = '' or lower(c.juego.nombre) = lower(:game))
               and (:rarity = '' or lower(c.rareza) = lower(:rarity))
               and (:query = '' or lower(c.nombre) like lower(concat('%', :query, '%')))
+            order by case
+                when lower(c.nombre) = lower(:query) then 0
+                when lower(c.nombre) like lower(concat(:query, '%')) then 1
+                else 2 end
             """)
     Page<CartaCatalogo> search(
             @Param("game") String game,

@@ -33,32 +33,34 @@ export function Home() {
 
   return (
     <>
-      <section className="bg-ink text-paper">
-        <div className="shell grid items-center gap-12 py-14 md:grid-cols-[1.05fr_0.95fr] md:gap-16 md:py-20">
+      <section className="relative overflow-hidden bg-night text-bone">
+        <div className="halftone pointer-events-none absolute inset-y-0 right-0 w-2/3" aria-hidden="true" />
+        <span className="hero-bd" aria-hidden="true">
+          BD
+        </span>
+        <div className="shell relative grid items-center gap-12 py-14 md:grid-cols-[1.05fr_0.95fr] md:gap-16 md:py-20">
           <div className="rise">
-            <p className="text-sm text-paper/55">
-              Mercado de intercambio · Pokémon, Yu-Gi-Oh!, Magic
-            </p>
-            <h1 className="mt-4 text-[clamp(2.6rem,6vw,5.2rem)]">
-              Cambia cartas.
+            <p className="text-sm text-bone/60">Trueque de cartas: Pokémon, Yu-Gi-Oh! y Magic</p>
+            <h1 className="mt-4 text-[clamp(2.1rem,4.6vw,4rem)]">
+              Cambia cartas
               <br />
-              No las compres.
+              con la banda.
             </h1>
-            <p className="mt-6 max-w-md text-[0.9375rem] leading-relaxed text-paper/70">
-              Publica lo que tienes, encuentra lo que te falta y cierra el trueque con stock real.
-              Sin pagos, sin saldo y sin comisiones de por medio.
+            <p className="mt-6 max-w-md text-[0.9375rem] leading-relaxed text-bone/70">
+              Publica las cartas que tienes, pide las que te faltan y cierra el trueque. Sin pagos ni
+              comisiones de por medio.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link to="/catalogo" className="btn btn-signal">
                 Ver el catálogo
               </Link>
-              <a href="#como-funciona" className="btn btn-ghost-dark">
-                Cómo funciona
-              </a>
+              <Link to="/coleccion" className="btn btn-ghost-dark">
+                Publicar mis cartas
+              </Link>
             </div>
           </div>
 
-          <div className="rise [animation-delay:120ms]">
+          <div className="rise [animation-delay:120ms] md:pl-4 md:pr-3">
             <TradeTicket ofertas={ofertas} solicitudes={solicitudes} />
           </div>
         </div>
@@ -98,7 +100,7 @@ export function Home() {
       <section id="como-funciona" className="border-y border-rule bg-paper-2">
         <div className="shell grid gap-8 py-14 md:grid-cols-3 md:gap-10">
           {steps.map((step, index) => (
-            <div key={step.title} className="border-t-2 border-ink pt-4">
+            <div key={step.title} className="border-t-2 border-signal pt-4">
               <p className="tabnum text-sm font-medium text-muted">{index + 1}</p>
               <h3 className="mt-2 text-2xl">{step.title}</h3>
               <p className="mt-2 text-sm leading-relaxed text-muted">{step.body}</p>
@@ -140,12 +142,12 @@ export function Home() {
         </div>
       </section>
 
-      <section className="bg-ink text-paper">
+      <section className="band-red">
         <div className="shell flex flex-col items-start gap-6 py-14 md:flex-row md:items-end md:justify-between">
-          <h2 className="max-w-2xl text-[clamp(2rem,5vw,3.6rem)]">
-            Lo que te sobra es lo que a otra persona le falta.
+          <h2 className="max-w-2xl text-[clamp(1.8rem,4.2vw,3.2rem)]">
+            Lo que te sobra le falta a alguien de la banda.
           </h2>
-          <Link to="/registro" className="btn btn-signal shrink-0">
+          <Link to="/registro" className="btn btn-ink shrink-0">
             Crear cuenta
           </Link>
         </div>

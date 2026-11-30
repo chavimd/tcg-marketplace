@@ -14,7 +14,7 @@ interface TradeTicketProps {
  */
 export function TradeTicket({ ofertas, solicitudes, folio = "0042" }: TradeTicketProps) {
   return (
-    <div className="ticket w-full" style={{ ["--ticket-notch" as string]: "var(--color-ink)" }}>
+    <div className="ticket w-full" style={{ ["--ticket-notch" as string]: "var(--color-night)" }}>
       <div className="flex items-center justify-between border-b border-rule px-4 py-2.5">
         <span className="text-[0.6875rem] font-semibold text-muted">Boleto de trueque</span>
         <span className="tabnum text-[0.6875rem] text-muted">Nº {folio}</span>

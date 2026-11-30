@@ -10,6 +10,34 @@ import { useResource } from "../lib/useResource";
 const PAGE_SIZE = 24;
 const TIPOS = ["BOOSTER_BOX", "HALF_BOOSTER_BOX", "SOBRE", "BUNDLE", "MYSTERY_BOX"];
 const IDIOMAS = ["ES", "EN", "JP"];
+const ORDENES = [
+  { value: "", label: "Destacados" },
+  { value: "precio-asc", label: "Precio: menor a mayor" },
+  { value: "precio-desc", label: "Precio: mayor a menor" },
+  { value: "nombre", label: "Alfabéticamente, A-Z" },
+];
+
+function ordenar(lista: Producto[], orden: string): Producto[] {
+  const copia = [...lista];
+  switch (orden) {
+    case "precio-asc":
+      return copia.sort((a, b) => a.precioReferencia - b.precioReferencia);
+    case "precio-desc":
+      return copia.sort((a, b) => b.precioReferencia - a.precioReferencia);
+    case "nombre":
+      return copia.sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+    default:
+      // Destacados primero y, dentro de cada grupo, los que tienen stock.
+      return copia.sort(
+        (a, b) =>
+          Number(b.destacado) - Number(a.destacado) || Number(b.stock > 0) - Number(a.stock > 0),
+      );
+  }
+}
+
+function tipoLabel(tipo: string): string {
+  return tipo.replace(/_/g, " ");
+}
 
 export function Store() {
   const navigate = useNavigate();
@@ -40,6 +68,7 @@ export function Store() {
   const tipo = params.get("tipo") ?? "";
   const idioma = params.get("idioma") ?? "";
   const term = params.get("q") ?? "";
+  const orden = params.get("orden") ?? "";
   const page = Math.max(0, Number.parseInt(params.get("page") ?? "0", 10) || 0);
 
   const [draft, setDraft] = useState(term);
@@ -65,18 +94,19 @@ export function Store() {
   }
 
   const totalElements = productos.data?.totalElements ?? 0;
+  const visibles = ordenar(productos.data?.content ?? [], orden);
 
   return (
     <>
-      <section className="bg-ink text-paper">
+      <section className="bg-night text-bone">
         <div className="shell flex flex-wrap items-end justify-between gap-4 py-9 sm:py-11">
           <div>
             <h1 className="text-[clamp(2.5rem,6vw,4rem)]">Tienda</h1>
-            <p className="mt-2 max-w-lg text-sm leading-relaxed text-paper/60">
+            <p className="mt-2 max-w-lg text-sm leading-relaxed text-bone/60">
               Productos sellados oficiales por franquicia. Boosters, boxes, ETB y más.
             </p>
           </div>
-          <p className="tabnum text-sm text-paper/60">
+          <p className="tabnum text-sm text-bone/60">
             {productos.loading ? "Contando…" : `${totalElements} productos`}
           </p>
         </div>
@@ -118,48 +148,79 @@ export function Store() {
       </div>
 
       <section className="shell py-8 sm:py-10">
+        <nav aria-label="Franquicias" className="store-tiles">
+          <button type="button" className="store-tile" data-active={game === ""}
+            onClick={() => update({ game: null, page: null })}>
+            <span className="store-tile__mark">TCG</span>
+            <span className="store-tile__name">Todo</span>
+          </button>
+          {juegos.data?.map((j) => (
+            <button key={j.id} type="button" className="store-tile" data-game={gameSlug(j.nombre)}
+              data-active={game === j.nombre}
+              onClick={() => update({ game: game === j.nombre ? null : j.nombre, page: null })}>
+              <span className="store-tile__mark">{j.nombre.slice(0, 2).toUpperCase()}</span>
+              <span className="store-tile__name">{j.nombre}</span>
+            </button>
+          ))}
+        </nav>
+
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-rule pb-3">
+          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">
+            {productos.loading ? "Cargando…" : `${totalElements} ${totalElements === 1 ? "producto" : "productos"}`}
+          </p>
+          <label className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-muted">
+            Ordenar por
+            <select className="field h-9 w-auto py-0 text-sm normal-case tracking-normal text-ink" value={orden}
+              onChange={(e) => update({ orden: e.target.value })}>
+              {ORDENES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+          </label>
+        </div>
+
         {productos.loading ? <Loading label="Cargando productos" /> : null}
         {productos.error ? <ErrorNote message={productos.error} onRetry={productos.reload} /> : null}
         {!productos.loading && !productos.error ? (
           (productos.data?.content.length ?? 0) > 0 ? (
             <>
               <div className="grid grid-cols-2 gap-x-5 gap-y-9 md:grid-cols-3 lg:grid-cols-4">
-                {productos.data?.content.map((p) => (
-                  <article key={p.id} className="product-card" data-game={gameSlug(p.juegoNombre)}>
-                    <div className="product-card__plate">
-                      <span className="product-card__badge">
-                        {p.tipoProducto.replace(/_/g, " ")}
-                      </span>
-                      {p.imagenUrl ? (
-                        <img src={p.imagenUrl} alt={p.nombre} loading="lazy" decoding="async"
-                          className="product-card__image" />
-                      ) : (
-                        <span className="product-card__monogram" aria-hidden="true">
-                          {p.juegoNombre.slice(0, 2).toUpperCase()}
-                        </span>
-                      )}
-                    </div>
-                    <div className="product-card__body">
-                      <h3 className="text-sm font-medium leading-snug">{p.nombre}</h3>
-                      <p className="text-xs text-muted">
-                        {p.juegoNombre} · {p.idioma}
-                        {p.setColeccion ? ` · ${p.setColeccion}` : ""}
-                      </p>
-                      <div className="mt-auto flex items-end justify-between gap-2 pt-3">
-                        <span className="product-card__price tabnum">{formatBs(p.precioReferencia)}</span>
-                        {p.stock <= 0 ? (
-                          <span className="text-xs text-muted">Agotado</span>
+                {visibles.map((p) => {
+                  const agotado = p.stock <= 0;
+                  return (
+                    <article key={p.id} className="product-card" data-game={gameSlug(p.juegoNombre)}
+                      data-agotado={agotado}>
+                      <div className="product-card__plate">
+                        {agotado ? (
+                          <span className="product-card__badge product-card__badge--agotado">Agotado</span>
+                        ) : p.destacado ? (
+                          <span className="product-card__badge product-card__badge--destacado">Destacado</span>
+                        ) : null}
+                        {p.imagenUrl ? (
+                          <img src={p.imagenUrl} alt={p.nombre} loading="lazy" decoding="async"
+                            className="product-card__image" />
                         ) : (
-                          <button className="btn btn-ink text-xs" type="button"
-                            disabled={adding === p.id}
-                            onClick={() => addToCart(p.id)}>
-                            {adding === p.id ? "…" : "Añadir"}
-                          </button>
+                          <span className="product-card__monogram" aria-hidden="true">
+                            {p.juegoNombre.slice(0, 2).toUpperCase()}
+                          </span>
                         )}
                       </div>
-                    </div>
-                  </article>
-                ))}
+                      <div className="product-card__body">
+                        <p className="product-card__kicker">
+                          {tipoLabel(p.tipoProducto)} · {p.idioma}
+                        </p>
+                        <h3 className="product-card__title">{p.nombre}</h3>
+                        <p className="text-xs text-muted">{p.juegoNombre}</p>
+                        <div className="mt-auto pt-3">
+                          <p className="product-card__price tabnum">{formatBs(p.precioReferencia)}</p>
+                          <button className="btn btn-ink product-card__cta" type="button"
+                            disabled={agotado || adding === p.id}
+                            onClick={() => addToCart(p.id)}>
+                            {agotado ? "Agotado" : adding === p.id ? "Añadiendo…" : "Añadir al carrito"}
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
               <Pagination page={page} totalPages={productos.data?.totalPages ?? 1}
                 onChange={(next) => update({ page: next })} />
@@ -171,7 +232,7 @@ export function Store() {
           )
         ) : null}
       </section>
-      {toast ? <div className="fixed bottom-4 right-4 rounded bg-ink px-4 py-2 text-sm text-paper shadow">{toast}</div> : null}
+      {toast ? <div className="fixed bottom-4 right-4 rounded bg-night px-4 py-2 text-sm text-bone shadow">{toast}</div> : null}
     </>
   );
 }

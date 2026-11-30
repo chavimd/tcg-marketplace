@@ -103,7 +103,7 @@ export function PublishCardModal({ open, onClose, onPublished }: Props) {
       onClick={(event) => {
         if (event.target === dialogRef.current) onClose();
       }}
-      className="m-auto w-[min(42rem,calc(100vw-2rem))] max-h-[calc(100vh-2rem)] overflow-y-auto border border-rule bg-paper p-0 text-ink backdrop:bg-black/50"
+      className="m-auto w-[min(42rem,calc(100vw-2rem))] max-h-[calc(100vh-2rem)] overflow-y-auto border border-rule border-t-4 border-t-signal bg-paper p-0 text-ink backdrop:bg-black/70"
     >
       <form onSubmit={publicar} noValidate className="p-5 sm:p-7">
         <div className="flex items-start justify-between gap-4">

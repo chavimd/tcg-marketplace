@@ -324,7 +324,7 @@ export function TradeDetail() {
                 <li key={mensaje.id} className={`flex ${propio ? "justify-end" : "justify-start"}`}>
                   <div
                     className={`max-w-[80%] rounded px-3 py-2 text-sm ${
-                      propio ? "bg-ink text-paper" : "border border-rule bg-paper"
+                      propio ? "bg-night text-bone" : "border border-rule bg-paper"
                     }`}
                   >
                     {!propio ? (
@@ -334,7 +334,7 @@ export function TradeDetail() {
                     ) : null}
                     <p className="whitespace-pre-wrap break-words">{mensaje.content}</p>
                     <p
-                      className={`mt-1 text-[0.625rem] ${propio ? "text-paper/50" : "text-muted"}`}
+                      className={`mt-1 text-[0.625rem] ${propio ? "text-bone/50" : "text-muted"}`}
                     >
                       {formatDateTime(mensaje.sentAt)}
                     </p>

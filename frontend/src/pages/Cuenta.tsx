@@ -33,10 +33,10 @@ export function Cuenta() {
 
   return (
     <>
-      <section className="bg-ink text-paper">
+      <section className="bg-night text-bone">
         <div className="shell py-9 sm:py-11">
           <h1 className="text-[clamp(2.5rem,6vw,4rem)]">Mi cuenta</h1>
-          <p className="mt-2 max-w-lg text-sm leading-relaxed text-paper/60">
+          <p className="mt-2 max-w-lg text-sm leading-relaxed text-bone/60">
             Cambiá tu contraseña. Al guardarla se cierran las sesiones abiertas en otros
             dispositivos y vas a tener que entrar de nuevo.
           </p>

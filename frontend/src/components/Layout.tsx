@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
+import { Brand } from "./Brand";
 
 const links = [
   { to: "/catalogo", label: "Catálogo" },
@@ -49,19 +50,16 @@ export function Layout() {
     <div className="flex min-h-screen flex-col">
       <a
         href="#contenido"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-50 focus:bg-ink focus:px-4 focus:py-2 focus:text-sm focus:text-white"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-50 focus:bg-night focus:px-4 focus:py-2 focus:text-sm focus:text-white"
       >
         Saltar al contenido
       </a>
 
-      <header className="sticky top-0 z-40 border-b border-rule bg-paper/95 backdrop-blur">
+      <header className="sticky top-0 z-40 border-t-[3px] border-b border-t-signal border-b-rule bg-paper/95 backdrop-blur">
         <div className="shell flex flex-wrap items-center gap-x-6">
-          <Link to="/" className="order-1 flex shrink-0 items-baseline gap-2 py-3">
-            <span className="display text-[1.6rem] leading-none">Sobrecambio</span>
-            <span className="hidden text-[0.6875rem] font-medium text-muted lg:inline">
-              solo intercambios
-            </span>
-          </Link>
+          <div className="order-1 py-2.5">
+            <Brand to="/" />
+          </div>
 
           <nav
             aria-label="Principal"
@@ -83,7 +81,7 @@ export function Layout() {
                     {link.label}
                     {link.to === "/carrito" && cartCount > 0 ? (
                       <span
-                        className="tabnum ml-1.5 inline-flex min-w-[1.15rem] justify-center rounded-full bg-signal px-1 text-[0.625rem] font-semibold leading-[1.15rem] text-paper"
+                        className="tabnum ml-1.5 inline-flex min-w-[1.15rem] justify-center rounded-full bg-signal px-1 text-[0.625rem] font-semibold leading-[1.15rem] text-bone"
                         aria-hidden="true"
                       >
                         {cartCount}
@@ -145,21 +143,21 @@ export function Layout() {
         </div>
       </header>
 
-      <main id="contenido" className="flex-1">
+      <main id="contenido" className={`flex-1 ${location.pathname === "/" ? "" : "pb-16 sm:pb-24"}`}>
         <Outlet />
       </main>
 
-      <footer className="mt-16 bg-ink text-paper sm:mt-24">
+      <footer className="bg-night text-bone">
         <div className="shell grid gap-10 py-12 md:grid-cols-[1.6fr_1fr_1fr]">
           <div>
-            <p className="display text-3xl">Sobrecambio</p>
-            <p className="mt-3 max-w-sm text-sm leading-relaxed text-paper/60">
-              Cartas que cambian de manos, no de precio. Publicas lo que tienes, pides lo que te
-              falta y el stock se mueve cuando ambos aceptan.
+            <Brand size={44} />
+            <p className="mt-3 max-w-sm text-sm leading-relaxed text-bone/60">
+              La banda del trueque de cartas. Publicas lo que tienes, pides lo que te falta y el
+              stock se mueve cuando los dos aceptan.
             </p>
           </div>
           <nav aria-label="Explorar">
-            <p className="text-sm font-semibold text-paper/50">Explorar</p>
+            <p className="text-sm font-semibold text-bone/50">Explorar</p>
             <ul className="mt-3 space-y-2 text-sm">
               <li>
                 <Link to="/catalogo" className="hover:text-signal">
@@ -179,10 +177,10 @@ export function Layout() {
             </ul>
           </nav>
           <div>
-            <p className="text-sm font-semibold text-paper/50">Cuenta</p>
+            <p className="text-sm font-semibold text-bone/50">Cuenta</p>
             <ul className="mt-3 space-y-2 text-sm">
               {user ? (
-                <li className="text-paper/70">Sesión como @{user.username}</li>
+                <li className="text-bone/70">Sesión como @{user.username}</li>
               ) : (
                 <>
                   <li>
@@ -201,7 +199,7 @@ export function Layout() {
           </div>
         </div>
         <div className="border-t border-rule-dark">
-          <div className="shell flex flex-col gap-2 py-4 text-xs text-paper/45 sm:flex-row sm:items-center sm:justify-between">
+          <div className="shell flex flex-col gap-2 py-4 text-xs text-bone/45 sm:flex-row sm:items-center sm:justify-between">
             <p>Proyecto académico · sin pagos ni saldo</p>
             <p>Pokémon, Yu-Gi-Oh! y Magic son marcas de sus respectivos titulares</p>
           </div>

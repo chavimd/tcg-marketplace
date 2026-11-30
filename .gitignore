@@ -28,6 +28,5 @@ desktop.ini
 # Scripts y logs de verificación locales
 _claude/
 
-# Datos descargados del catálogo Pokémon (se regeneran con db/pokemon/descargar.ps1)
-db/pokemon/data/
-db/pokemon/cartas.sql
+# Datos descargados del catálogo de cartas (se regeneran con el servicio `catalogo` de docker compose)
+db/catalogo/data/

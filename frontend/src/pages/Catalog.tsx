@@ -55,16 +55,16 @@ export function Catalog() {
 
   return (
     <>
-      <section className="bg-ink text-paper">
+      <section className="bg-night text-bone">
         <div className="shell flex flex-wrap items-end justify-between gap-4 py-9 sm:py-11">
           <div>
             <h1 className="text-[clamp(2.5rem,6vw,4rem)]">Catálogo</h1>
-            <p className="mt-2 max-w-lg text-sm leading-relaxed text-paper/60">
+            <p className="mt-2 max-w-lg text-sm leading-relaxed text-bone/60">
               Cada publicación es una carta real con dueño y stock. Si algo te sirve, propón el
               cambio.
             </p>
           </div>
-          <p className="tabnum text-sm text-paper/60">
+          <p className="tabnum text-sm text-bone/60">
             {publicaciones.loading
               ? "Contando…"
               : `${totalElements} ${totalElements === 1 ? "publicación" : "publicaciones"}`}

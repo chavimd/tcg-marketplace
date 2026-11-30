@@ -115,15 +115,15 @@ export function Cart() {
 
   return (
     <>
-      <section className="bg-ink text-paper">
+      <section className="bg-night text-bone">
         <div className="shell flex flex-wrap items-end justify-between gap-4 py-9 sm:py-11">
           <div>
             <h1 className="text-[clamp(2.5rem,6vw,4rem)]">Carrito</h1>
-            <p className="mt-2 max-w-lg text-sm leading-relaxed text-paper/60">
+            <p className="mt-2 max-w-lg text-sm leading-relaxed text-bone/60">
               Productos sellados seleccionados. La compra se confirma con el método de pago elegido.
             </p>
           </div>
-          <p className="tabnum text-sm text-paper/60">
+          <p className="tabnum text-sm text-bone/60">
             {cart?.totalItems ?? 0} {cart?.totalItems === 1 ? "artículo" : "artículos"}
           </p>
         </div>

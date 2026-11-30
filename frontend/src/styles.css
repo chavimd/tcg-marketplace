@@ -1,23 +1,28 @@
 @import "tailwindcss";
 
 @theme {
-  --color-ink: #0e1112;
-  --color-ink-2: #171b1c;
-  --color-paper: #ffffff;
-  --color-paper-2: #f3f4f3;
-  --color-rule: #e0e2e1;
-  --color-rule-dark: #2b3133;
-  --color-muted: #6a7072;
-  --color-signal: #d7261e;
-  --color-signal-dark: #b01a13;
+  /* Black Deck TCG: asfalto, carbón, hueso y un solo rojo. "ink" es el color del texto (hueso),
+     "paper" el fondo de la página (asfalto). Las franjas más oscuras usan "night". */
+  --color-ink: #efebe4;
+  --color-ink-2: #d8d3ca;
+  --color-paper: #0b0b0c;
+  --color-paper-2: #151517;
+  --color-rule: #2b2b30;
+  --color-rule-dark: #34343a;
+  --color-muted: #a3a3aa;
+  --color-signal: #e11d2e;
+  --color-signal-dark: #b3121f;
+  --color-night: #000000;
+  --color-bone: #efebe4;
 
-  --font-display: "Saira Condensed", "Arial Narrow", system-ui, sans-serif;
+  --font-display: "Dela Gothic One", "Saira Condensed", "Arial Black", system-ui, sans-serif;
   --font-sans: "Saira", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
 @layer base {
   html {
     scroll-behavior: smooth;
+    color-scheme: dark;
   }
 
   body {
@@ -32,10 +37,10 @@
   h2,
   h3 {
     font-family: var(--font-display);
-    font-weight: 700;
-    line-height: 0.92;
+    font-weight: 400;
+    line-height: 1.02;
     text-transform: uppercase;
-    letter-spacing: -0.005em;
+    letter-spacing: -0.015em;
     text-wrap: balance;
     margin: 0;
   }
@@ -82,8 +87,9 @@
 
   .display {
     font-family: var(--font-display);
-    font-weight: 700;
-    line-height: 0.9;
+    font-weight: 400;
+    line-height: 1;
+    letter-spacing: -0.015em;
     text-transform: uppercase;
   }
 
@@ -129,12 +135,12 @@
   .btn-ink {
     background-color: var(--color-ink);
     border-color: var(--color-ink);
-    color: #fff;
+    color: #0b0b0c;
   }
 
   .btn-ink:hover:not(:disabled) {
-    background-color: #000;
-    border-color: #000;
+    background-color: #fff;
+    border-color: #fff;
   }
 
   .btn-outline {
@@ -169,14 +175,49 @@
     padding-inline: 0.8rem;
     border: 1px solid var(--color-rule);
     border-radius: 3px;
-    background-color: #fff;
+    background-color: var(--color-paper-2);
     color: var(--color-ink);
     font-size: 0.9375rem;
     font-family: var(--font-sans);
   }
 
   .field::placeholder {
-    color: #9aa0a2;
+    color: #6d6d75;
+  }
+
+  /* Campo en caja: la etiqueta vive dentro del recuadro (formularios con <label class="field">). */
+  label.field {
+    display: block;
+    height: auto;
+    padding: 0.5rem 0.8rem 0.55rem;
+  }
+
+  label.field > input,
+  label.field > select {
+    display: block;
+    width: 100%;
+    height: 1.9rem;
+    padding: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--color-ink);
+    font: inherit;
+  }
+
+  label.field > select option {
+    background-color: var(--color-paper-2);
+  }
+
+  label.field:focus-within {
+    outline: 2px solid var(--color-signal);
+    border-color: transparent;
+  }
+
+  label.field > .label {
+    margin-bottom: 0.1rem;
+    color: var(--color-muted);
+    font-size: 0.75rem;
   }
 
   .field:focus {
@@ -216,10 +257,22 @@
     overflow: hidden;
     border: 1px solid var(--color-rule);
     border-radius: 4px;
-    background-color: #fff;
+    background-color: var(--color-paper-2);
     padding: 5px;
-    box-shadow: 0 1px 2px rgb(14 17 18 / 0.06);
-    --face-accent: #b9bdbd;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.5);
+    transition:
+      transform 0.18s ease,
+      box-shadow 0.18s ease;
+    --face-accent: #6f6f76;
+  }
+
+  /* Al pasar sobre una carta del catálogo sube y se enciende el borde rojo. */
+  article:hover .card-face:not(.card-face--mini),
+  a:hover > .card-face:not(.card-face--mini) {
+    transform: translateY(-4px);
+    box-shadow:
+      0 0 0 2px var(--color-signal),
+      0 14px 28px rgb(225 29 46 / 0.28);
   }
 
   .card-face[data-game="pokemon"],
@@ -229,22 +282,22 @@
 
   .card-face[data-game="yu-gi-oh"],
   .product-card[data-game="yu-gi-oh"] {
-    --face-accent: #8a6a3c;
+    --face-accent: #c99a4b;
   }
 
   .card-face[data-game="magic"],
   .product-card[data-game="magic"] {
-    --face-accent: #3c5f7e;
+    --face-accent: #5b8bb5;
   }
 
   .card-face[data-game="one-piece"],
   .product-card[data-game="one-piece"] {
-    --face-accent: #b3202e;
+    --face-accent: #e0525e;
   }
 
   .card-face[data-game="digimon"],
   .product-card[data-game="digimon"] {
-    --face-accent: #2f6ea8;
+    --face-accent: #4a8fd0;
   }
 
   /* ---- Product tile (sellado) ---- */
@@ -254,17 +307,19 @@
     overflow: hidden;
     border: 1px solid var(--color-rule);
     border-radius: 4px;
-    background-color: #fff;
-    box-shadow: 0 1px 2px rgb(14 17 18 / 0.06);
-    --face-accent: #b9bdbd;
+    background-color: var(--color-paper-2);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.5);
+    --face-accent: #6f6f76;
     transition:
       transform 0.18s ease,
       box-shadow 0.18s ease;
   }
 
   .product-card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 20px rgb(14 17 18 / 0.1);
+    transform: translateY(-3px);
+    box-shadow:
+      0 0 0 2px var(--color-signal),
+      0 14px 28px rgb(225 29 46 / 0.25);
   }
 
   .product-card__plate {
@@ -275,11 +330,11 @@
     overflow: hidden;
     border-bottom: 1px solid
       color-mix(in srgb, var(--face-accent) 26%, var(--color-rule));
-    background-color: #fff;
+    background-color: var(--color-paper-2);
     background-image: repeating-linear-gradient(
       135deg,
-      color-mix(in srgb, var(--face-accent) 6%, #fff) 0 5px,
-      #fff 5px 11px
+      color-mix(in srgb, var(--face-accent) 10%, var(--color-paper-2)) 0 5px,
+      var(--color-paper-2) 5px 11px
     );
   }
 
@@ -326,9 +381,9 @@
 
   .product-card__title {
     font-family: var(--font-display);
-    font-size: 1.05rem;
-    font-weight: 700;
-    line-height: 1.1;
+    font-size: 0.9rem;
+    font-weight: 400;
+    line-height: 1.2;
     text-transform: uppercase;
   }
 
@@ -349,7 +404,7 @@
   /* ---- Mosaico de franquicias (tienda) ---- */
   .store-tiles {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
     gap: 0.75rem;
     margin-bottom: 1.75rem;
   }
@@ -362,7 +417,7 @@
     padding: 0.7rem 0.8rem;
     border: 1px solid var(--color-rule);
     border-radius: 4px;
-    background-color: #fff;
+    background-color: var(--color-paper-2);
     text-align: left;
     cursor: pointer;
     transition:
@@ -380,9 +435,9 @@
   }
 
   .store-tile[data-game="pokemon"] { --face-accent: #cf3d2c; }
-  .store-tile[data-game="yu-gi-oh"] { --face-accent: #8a6a3c; }
-  .store-tile[data-game="magic"] { --face-accent: #3c5f7e; }
-  .store-tile[data-game="one-piece"] { --face-accent: #b3202e; }
+  .store-tile[data-game="yu-gi-oh"] { --face-accent: #c99a4b; }
+  .store-tile[data-game="magic"] { --face-accent: #5b8bb5; }
+  .store-tile[data-game="one-piece"] { --face-accent: #e0525e; }
 
   .store-tile__mark {
     display: grid;
@@ -400,9 +455,10 @@
 
   .store-tile__name {
     font-family: var(--font-display);
-    font-size: 0.95rem;
-    font-weight: 700;
-    line-height: 1.05;
+    font-size: 0.78rem;
+    font-weight: 400;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
     text-transform: uppercase;
   }
 
@@ -422,8 +478,8 @@
     left: 0.55rem;
     z-index: 1;
     padding: 0.15rem 0.45rem;
-    border: 1px solid color-mix(in srgb, var(--face-accent) 45%, #fff);
-    background-color: rgb(255 255 255 / 0.85);
+    border: 1px solid color-mix(in srgb, var(--face-accent) 55%, #000);
+    background-color: rgb(11 11 12 / 0.85);
     color: var(--face-accent);
     font-size: 0.65rem;
     font-weight: 600;
@@ -457,8 +513,8 @@
     border-radius: 2px;
     background-image: linear-gradient(
       175deg,
-      color-mix(in srgb, var(--face-accent) 9%, #fff) 0%,
-      #fff 42%
+      color-mix(in srgb, var(--face-accent) 14%, var(--color-paper-2)) 0%,
+      var(--color-paper-2) 42%
     );
   }
 
@@ -500,11 +556,11 @@
     overflow: hidden;
     margin: 7% 0;
     border: 1px solid color-mix(in srgb, var(--face-accent) 24%, var(--color-rule));
-    background-color: #fff;
+    background-color: var(--color-paper);
     background-image: repeating-linear-gradient(
       135deg,
-      color-mix(in srgb, var(--face-accent) 5%, #fff) 0 4px,
-      #fff 4px 9px
+      color-mix(in srgb, var(--face-accent) 9%, var(--color-paper)) 0 4px,
+      var(--color-paper) 4px 9px
     );
   }
 
@@ -545,7 +601,7 @@
     border-color: transparent;
     border-radius: 5% / 3.6%;
     background-color: transparent;
-    box-shadow: 0 2px 6px rgb(14 17 18 / 0.18);
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.6);
   }
 
   .card-face--photo .card-face__frame {
@@ -566,12 +622,20 @@
     display: flex;
     flex-direction: column;
     border-radius: 3px;
-    background-color: var(--color-paper);
-    color: var(--color-ink);
+    /* Cartulina clara: dentro del boleto se invierten los colores del tema. */
+    --color-ink: #0b0b0c;
+    --color-paper: #efebe4;
+    --color-paper-2: #e3ded4;
+    --color-rule: #c9c3b8;
+    --color-muted: #5f5c56;
+    background-color: #efebe4;
+    color: #0b0b0c;
+    box-shadow: 10px 10px 0 var(--color-signal);
+    transform: rotate(1.5deg);
   }
 
   .ticket__seam {
-    border-left: 1px dashed #c4c8c7;
+    border-left: 1px dashed #a39d90;
   }
 
   .ticket__notch {
@@ -580,7 +644,7 @@
     width: 14px;
     height: 14px;
     border-radius: 999px;
-    background-color: var(--ticket-notch, var(--color-ink));
+    background-color: var(--ticket-notch, var(--color-night));
     transform: translate(-50%, -50%);
   }
 
@@ -606,6 +670,32 @@
 
   .link-underline:hover {
     color: var(--color-signal);
+  }
+
+  /* ---- Identidad Black Deck: parche, franjas y trama de puntos ---- */
+  .band-red {
+    background-color: var(--color-signal);
+    color: #fff;
+  }
+
+  .halftone {
+    background-image: radial-gradient(rgb(225 29 46 / 0.35) 1.2px, transparent 1.6px);
+    background-size: 14px 14px;
+    -webkit-mask-image: linear-gradient(to left, #000 15%, transparent 75%);
+    mask-image: linear-gradient(to left, #000 15%, transparent 75%);
+  }
+
+  .hero-bd {
+    position: absolute;
+    right: -2%;
+    bottom: -14%;
+    font-family: var(--font-display);
+    font-size: clamp(14rem, 34vw, 30rem);
+    line-height: 0.8;
+    color: transparent;
+    -webkit-text-stroke: 2px rgb(239 235 228 / 0.07);
+    pointer-events: none;
+    user-select: none;
   }
 
   /* ---- Page entry: a single quiet moment, not per-section fades ---- */

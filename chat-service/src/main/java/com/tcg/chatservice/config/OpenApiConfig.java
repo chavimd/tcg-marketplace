@@ -24,7 +24,7 @@ public class OpenApiConfig {
         return new OpenAPI()
                 .servers(List.of(new Server().url("/").description("Mismo origen que esta pagina (directo o via gateway)")))
                 .info(new Info()
-                        .title("Sobrecambio - chat-service")
+                        .title("Black Deck TCG - chat-service")
                         .version("v1")
                         .description("Historial de mensajes de cada trueque. El chat en tiempo real funciona por WebSocket (endpoint /ws) y no se documenta aquí."))
                 .components(new Components().addSecuritySchemes(BEARER_AUTH,

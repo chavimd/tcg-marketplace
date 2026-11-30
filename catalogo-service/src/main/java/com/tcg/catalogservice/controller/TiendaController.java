@@ -1,5 +1,11 @@
 package com.tcg.catalogservice.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import com.tcg.catalogservice.config.OpenApiConfig;
 import com.tcg.catalogservice.dto.CarritoResponse;
 import com.tcg.catalogservice.dto.CartItemRequest;
 import com.tcg.catalogservice.dto.CheckoutRequest;
@@ -28,6 +34,8 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 
+@SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)
+@Tag(name = "Tienda", description = "Carrito de compras y órdenes de productos sellados.")
 @RestController
 @RequestMapping("/api")
 public class TiendaController {
@@ -38,35 +46,78 @@ public class TiendaController {
         this.tiendaService = tiendaService;
     }
 
+    @Operation(
+            summary = "Ver mi carrito",
+            description = "Devuelve el carrito del usuario autenticado.",
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "Carrito actual"),
+                    @ApiResponse(responseCode = "401", description = "No autenticado: falta el token o no es válido")
+            })
     @GetMapping("/cart")
-    public CarritoResponse getCart(Authentication authentication) {
+    public CarritoResponse getCart(@Parameter(hidden = true) Authentication authentication) {
         return tiendaService.getCart(requireUserId(authentication));
     }
 
+    @Operation(
+            summary = "Agregar un producto al carrito",
+            description = "Agrega un producto al carrito con la cantidad indicada.",
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "Carrito actualizado"),
+                    @ApiResponse(responseCode = "400", description = "Datos o parámetros inválidos"),
+                    @ApiResponse(responseCode = "401", description = "No autenticado: falta el token o no es válido"),
+                    @ApiResponse(responseCode = "404", description = "Producto no encontrado")
+            })
     @PostMapping("/cart/items")
-    public CarritoResponse addItem(Authentication authentication,
+    public CarritoResponse addItem(@Parameter(hidden = true) Authentication authentication,
                                   @Valid @RequestBody CartItemRequest request) {
         return tiendaService.addItem(requireUserId(authentication), request.productId(), request.cantidad());
     }
 
+    @Operation(
+            summary = "Cambiar la cantidad de un ítem",
+            description = "Cambia la cantidad de un ítem del carrito.",
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "Carrito actualizado"),
+                    @ApiResponse(responseCode = "400", description = "Cantidad inválida (debe ser mayor que cero)"),
+                    @ApiResponse(responseCode = "401", description = "No autenticado: falta el token o no es válido"),
+                    @ApiResponse(responseCode = "404", description = "Ítem no encontrado")
+            })
     @PatchMapping("/cart/items/{id}")
-    public CarritoResponse updateItem(Authentication authentication,
+    public CarritoResponse updateItem(@Parameter(hidden = true) Authentication authentication,
                                      @PathVariable Long id,
-                                     @RequestParam int quantity) {
+                                     @Parameter(description = "Nueva cantidad del ítem") @RequestParam int quantity) {
         return tiendaService.updateItem(requireUserId(authentication), id, quantity);
     }
 
+    @Operation(
+            summary = "Quitar un ítem del carrito",
+            description = "Elimina un ítem del carrito.",
+            responses = {
+                    @ApiResponse(responseCode = "204", description = "Ítem eliminado"),
+                    @ApiResponse(responseCode = "401", description = "No autenticado: falta el token o no es válido"),
+                    @ApiResponse(responseCode = "404", description = "Ítem no encontrado")
+            })
     @DeleteMapping("/cart/items/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void removeItem(Authentication authentication, @PathVariable Long id) {
+    public void removeItem(@Parameter(hidden = true) Authentication authentication, @PathVariable Long id) {
         tiendaService.removeItem(requireUserId(authentication), id);
     }
 
+    @Operation(
+            summary = "Confirmar la compra",
+            description = "Convierte el carrito en una orden. Con el header Idempotency-Key, reintentar no duplica la orden.",
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "Ya existía una orden con esa Idempotency-Key; se devuelve la misma"),
+                    @ApiResponse(responseCode = "201", description = "Orden creada"),
+                    @ApiResponse(responseCode = "400", description = "Datos inválidos o Idempotency-Key demasiado larga (máximo 80 caracteres)"),
+                    @ApiResponse(responseCode = "401", description = "No autenticado: falta el token o no es válido"),
+                    @ApiResponse(responseCode = "409", description = "La orden se está procesando; reintenta en unos segundos")
+            })
     @PostMapping("/orders/checkout")
     public ResponseEntity<OrdenResponse> checkout(
-            Authentication authentication,
+            @Parameter(hidden = true) Authentication authentication,
             @Valid @RequestBody CheckoutRequest request,
-            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+            @Parameter(description = "Clave opcional: si se reintenta el checkout con la misma clave no se duplica la orden") @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
         Long userId = requireUserId(authentication);
         try {
             CheckoutResult resultado = tiendaService.checkout(userId, request, idempotencyKey);
@@ -81,24 +132,52 @@ public class TiendaController {
         }
     }
 
+    @Operation(
+            summary = "Ver mis órdenes",
+            description = "Lista paginada de las órdenes del usuario autenticado.",
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "Página de órdenes"),
+                    @ApiResponse(responseCode = "400", description = "Parámetros de paginación inválidos (página >= 0, tamaño entre 1 y 100)"),
+                    @ApiResponse(responseCode = "401", description = "No autenticado: falta el token o no es válido")
+            })
     @GetMapping("/orders/me")
     public Page<OrdenResponse> myOrders(
-            Authentication authentication,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size) {
+            @Parameter(hidden = true) Authentication authentication,
+            @Parameter(description = "Número de página, empezando en 0") @RequestParam(defaultValue = "0") int page,
+            @Parameter(description = "Tamaño de página (entre 1 y 100)") @RequestParam(defaultValue = "10") int size) {
         validarPagina(page, size);
         return tiendaService.myOrders(requireUserId(authentication), page, size);
     }
 
+    @Operation(
+            summary = "Listar todas las órdenes",
+            description = "Solo ADMIN. Lista paginada de las órdenes de todos los usuarios.",
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "Página de órdenes"),
+                    @ApiResponse(responseCode = "400", description = "Parámetros de paginación inválidos (página >= 0, tamaño entre 1 y 100)"),
+                    @ApiResponse(responseCode = "401", description = "No autenticado: falta el token o no es válido"),
+                    @ApiResponse(responseCode = "403", description = "Requiere rol ADMIN")
+            })
     @GetMapping("/orders/admin")
     @PreAuthorize("hasRole('ADMIN')")
     public Page<OrdenResponse> allOrders(
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @Parameter(description = "Número de página, empezando en 0") @RequestParam(defaultValue = "0") int page,
+            @Parameter(description = "Tamaño de página (entre 1 y 100)") @RequestParam(defaultValue = "20") int size) {
         validarPagina(page, size);
         return tiendaService.allOrders(page, size);
     }
 
+    @Operation(
+            summary = "Cambiar el estado de una orden",
+            description = "Solo ADMIN. Actualiza el estado de una orden.",
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "Estado actualizado"),
+                    @ApiResponse(responseCode = "400", description = "Estado inválido"),
+                    @ApiResponse(responseCode = "401", description = "No autenticado: falta el token o no es válido"),
+                    @ApiResponse(responseCode = "403", description = "Requiere rol ADMIN"),
+                    @ApiResponse(responseCode = "404", description = "Orden no encontrada"),
+                    @ApiResponse(responseCode = "409", description = "Cambio de estado no permitido")
+            })
     @PatchMapping("/orders/{id}/status")
     @PreAuthorize("hasRole('ADMIN')")
     public OrdenResponse updateStatus(@PathVariable Long id,
@@ -106,14 +185,32 @@ public class TiendaController {
         return tiendaService.updateOrderStatus(id, request.estado());
     }
 
+    @Operation(
+            summary = "Cancelar una orden",
+            description = "Cancela una orden propia; solo se pueden cancelar las órdenes pendientes.",
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "Orden cancelada"),
+                    @ApiResponse(responseCode = "401", description = "No autenticado: falta el token o no es válido"),
+                    @ApiResponse(responseCode = "403", description = "No puedes cancelar esta orden"),
+                    @ApiResponse(responseCode = "404", description = "Orden no encontrada"),
+                    @ApiResponse(responseCode = "409", description = "Solo se pueden cancelar órdenes pendientes")
+            })
     @PatchMapping("/orders/{id}/cancel")
-    public OrdenResponse cancelOrder(Authentication authentication, @PathVariable Long id) {
+    public OrdenResponse cancelOrder(@Parameter(hidden = true) Authentication authentication, @PathVariable Long id) {
         return tiendaService.cancelOrder(requireUserId(authentication), id);
     }
 
+    @Operation(
+            summary = "Ver métricas de ventas",
+            description = "Solo ADMIN. Devuelve métricas del periodo indicado.",
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "Métricas calculadas"),
+                    @ApiResponse(responseCode = "401", description = "No autenticado: falta el token o no es válido"),
+                    @ApiResponse(responseCode = "403", description = "Requiere rol ADMIN")
+            })
     @GetMapping("/admin/metrics")
     @PreAuthorize("hasRole('ADMIN')")
-    public java.util.Map<String, Object> metrics(@RequestParam(defaultValue = "month") String period) {
+    public java.util.Map<String, Object> metrics(@Parameter(description = "Periodo de las métricas (por defecto: month)") @RequestParam(defaultValue = "month") String period) {
         return tiendaService.getMetrics(period);
     }
 

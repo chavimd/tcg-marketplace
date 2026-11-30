@@ -71,6 +71,9 @@ public class JwtValidationFilter implements GlobalFilter, Ordered {
         if (path.startsWith("/actuator/health") || path.equals("/actuator/info")) {
             return true;
         }
+        if (method == HttpMethod.GET && isSwaggerPath(path)) {
+            return true;
+        }
         if (path.equals("/api/auth/register") || path.equals("/api/auth/login")
                 || path.equals("/api/auth/refresh") || path.equals("/api/auth/logout")) {
             return method == HttpMethod.POST;
@@ -81,6 +84,14 @@ public class JwtValidationFilter implements GlobalFilter, Ordered {
                     || path.equals("/api/products") || path.startsWith("/api/products/")
                     || path.equals("/api/publications") || path.startsWith("/api/publications/")))
                 || path.equals("/ws") || path.startsWith("/ws/");
+    }
+
+    private boolean isSwaggerPath(String path) {
+        return path.equals("/swagger-ui.html")
+                || path.startsWith("/swagger-ui/")
+                || path.startsWith("/webjars/swagger-ui/")
+                || path.equals("/v3/api-docs") || path.startsWith("/v3/api-docs/")
+                || (path.startsWith("/docs/") && path.endsWith("/v3/api-docs"));
     }
 
     private Mono<Void> unauthorized(ServerWebExchange exchange) {

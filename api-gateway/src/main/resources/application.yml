@@ -22,3 +22,23 @@ app:
     login-per-minute: ${RATE_LIMIT_LOGIN:10}
     checkout-per-minute: ${RATE_LIMIT_CHECKOUT:10}
     upload-per-minute: ${RATE_LIMIT_UPLOAD:20}
+
+# Swagger UI unificado: lista los 4 servicios en un selector. Poner SWAGGER_ENABLED=false para apagarlo.
+springdoc:
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:true}
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:true}
+    persist-authorization: true
+    operations-sorter: method
+    tags-sorter: alpha
+    urls-primary-name: auth-service
+    urls:
+      - name: auth-service
+        url: /docs/auth/v3/api-docs
+      - name: catalogo-service
+        url: /docs/catalogo/v3/api-docs
+      - name: trade-service
+        url: /docs/trade/v3/api-docs
+      - name: chat-service
+        url: /docs/chat/v3/api-docs

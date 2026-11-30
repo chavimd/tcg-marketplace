@@ -51,6 +51,22 @@ public class GatewayRoutes {
                 .route("chat-websocket", route -> route
                         .path("/ws", "/ws/**")
                         .uri(chatWsUrl))
+                .route("docs-auth", route -> route
+                        .path("/docs/auth/v3/api-docs")
+                        .filters(filter -> filter.rewritePath("/docs/auth/(?<segment>.*)", "/${segment}"))
+                        .uri(authUrl))
+                .route("docs-catalogo", route -> route
+                        .path("/docs/catalogo/v3/api-docs")
+                        .filters(filter -> filter.rewritePath("/docs/catalogo/(?<segment>.*)", "/${segment}"))
+                        .uri(catalogUrl))
+                .route("docs-trade", route -> route
+                        .path("/docs/trade/v3/api-docs")
+                        .filters(filter -> filter.rewritePath("/docs/trade/(?<segment>.*)", "/${segment}"))
+                        .uri(tradeUrl))
+                .route("docs-chat", route -> route
+                        .path("/docs/chat/v3/api-docs")
+                        .filters(filter -> filter.rewritePath("/docs/chat/(?<segment>.*)", "/${segment}"))
+                        .uri(chatUrl))
                 .build();
     }
 }

@@ -50,3 +50,14 @@ app:
     refresh-expiration-seconds: ${JWT_REFRESH_EXPIRATION_SECONDS:604800}
     # Barrido diario de refresh tokens vencidos.
     limpieza-cron: "${JWT_LIMPIEZA_CRON:0 0 4 * * *}"
+
+# Documentación OpenAPI / Swagger UI. Poner SWAGGER_ENABLED=false para apagarla en producción.
+springdoc:
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:true}
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:true}
+    persist-authorization: true
+    operations-sorter: method
+    tags-sorter: alpha
+    display-request-duration: true

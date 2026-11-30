@@ -90,4 +90,30 @@ class JwtValidationFilterTests {
         assertEquals(HttpStatus.UNAUTHORIZED, exchange.getResponse().getStatusCode());
         assertFalse(forwarded.get());
     }
+
+    @Test
+    void allowsSwaggerReadsButNotWrites() {
+        for (String path : new String[]{"/swagger-ui.html", "/swagger-ui/index.html", "/v3/api-docs/swagger-config",
+                "/docs/auth/v3/api-docs", "/docs/catalogo/v3/api-docs", "/docs/trade/v3/api-docs", "/docs/chat/v3/api-docs"}) {
+            var exchange = MockServerWebExchange.from(MockServerHttpRequest.get(path).build());
+            AtomicBoolean forwarded = new AtomicBoolean();
+
+            filter.filter(exchange, chain -> {
+                forwarded.set(true);
+                return Mono.empty();
+            }).block();
+
+            assertTrue(forwarded.get(), "debería ser público: " + path);
+        }
+        var post = MockServerWebExchange.from(MockServerHttpRequest.post("/docs/auth/v3/api-docs").build());
+        AtomicBoolean forwarded = new AtomicBoolean();
+
+        filter.filter(post, chain -> {
+            forwarded.set(true);
+            return Mono.empty();
+        }).block();
+
+        assertEquals(HttpStatus.UNAUTHORIZED, post.getResponse().getStatusCode());
+        assertFalse(forwarded.get());
+    }
 }

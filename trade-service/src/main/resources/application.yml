@@ -41,3 +41,14 @@ app:
     expiracion-dias: ${TRADES_EXPIRACION_DIAS:14}
     # Cada hora en punto; "-" desactiva el job.
     expiracion-cron: "${TRADES_EXPIRACION_CRON:0 0 * * * *}"
+
+# Documentación OpenAPI / Swagger UI. Poner SWAGGER_ENABLED=false para apagarla en producción.
+springdoc:
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:true}
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:true}
+    persist-authorization: true
+    operations-sorter: method
+    tags-sorter: alpha
+    display-request-duration: true

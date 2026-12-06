@@ -235,10 +235,10 @@ sobrevive a reconexiones.
 | Servicio | Tests |
 |---|---:|
 | `auth-service` | 13 |
-| `catalogo-service` | 27 (6 de integración) |
-| `trade-service` | 14 (3 de integración) |
+| `catalogo-service` | 38 |
+| `trade-service` | 16 |
 | `chat-service` | 3 |
-| `api-gateway` | 11 |
+| `api-gateway` | 12 |
 
 Los tests de integración (`integracion/*IntegrationTests`) levantan PostgreSQL 16 con
 **Testcontainers** y crean el esquema con las mismas migraciones Flyway de `auth-service`,

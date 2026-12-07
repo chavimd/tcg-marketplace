@@ -235,8 +235,8 @@ sobrevive a reconexiones.
 | Servicio | Tests |
 |---|---:|
 | `auth-service` | 13 |
-| `catalogo-service` | 38 |
-| `trade-service` | 16 |
+| `catalogo-service` | 36 |
+| `trade-service` | 15 |
 | `chat-service` | 3 |
 | `api-gateway` | 12 |
 
